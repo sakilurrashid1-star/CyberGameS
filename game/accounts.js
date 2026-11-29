@@ -117,10 +117,65 @@ export function registerAccount({ username, pin, division, institution, avatar, 
   return safeProfile;
 }
 
-export function loginAccount({ username, pin }) {
+export function restoreAccountFromVault(accountData) {
+  if (!accountData || !accountData.username) throw new Error('Account data required for restoration.');
+  const accounts = getAllAccounts();
+  const cleanUser = accountData.username.trim();
+  const existing = accounts.find(a => a.username.toLowerCase() === cleanUser.toLowerCase());
+
+  if (existing) {
+    existing.lastActiveAt = new Date().toISOString();
+    if (accountData.xp && accountData.xp > (existing.xp || 0)) existing.xp = accountData.xp;
+    if (accountData.trophies && accountData.trophies > (existing.trophies || 100)) existing.trophies = accountData.trophies;
+    saveAccounts(accounts);
+    const { pinHash, securityAnswerHash, ...safe } = existing;
+    return safe;
+  }
+
+  const restored = {
+    id: accountData.id || crypto.randomUUID(),
+    username: cleanUser,
+    pinHash: accountData.pinHash || hashPin(accountData.pin || '1234'),
+    recoveryKey: accountData.recoveryKey || generateRecoveryKey(),
+    securityQuestion: accountData.securityQuestion || 'আপনার প্রিয় সাইবার সিকিউরিটি বিষয় কোনটি?',
+    securityAnswerHash: accountData.securityAnswerHash || null,
+    gender: accountData.gender === 'female' ? 'female' : 'male',
+    avatar: accountData.avatar || '👨‍💻',
+    division: accountData.division || 'Dhaka',
+    institution: accountData.institution || 'Cyber Sentinel Academy',
+    level: accountData.level || 1,
+    level4Completed: !!accountData.level4Completed,
+    xp: accountData.xp || 0,
+    trophies: accountData.trophies || 100,
+    rank: accountData.rank || 'Script Kiddie',
+    completedMissions: accountData.completedMissions || [],
+    connections: accountData.connections || [],
+    streak: accountData.streak || { current: 1, highest: 1, lastClaimDate: null, totalClaims: 1 },
+    battles: accountData.battles || { total: 0, wins: 0, losses: 0, winStreak: 0, highestTrophies: 100, matchHistory: [] },
+    badges: accountData.badges || ['recruit_2026'],
+    createdAt: accountData.createdAt || new Date().toISOString(),
+    lastActiveAt: new Date().toISOString()
+  };
+
+  accounts.push(restored);
+  saveAccounts(accounts);
+
+  const { pinHash, securityAnswerHash, ...safeProfile } = restored;
+  return safeProfile;
+}
+
+export function loginAccount({ username, pin, vaultBackup }) {
   if (!username) throw new Error('Username required.');
   const accounts = getAllAccounts();
-  const account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
+  let account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
+
+  // Self-healing: if server disk was wiped by container restart, restore from client vault
+  if (!account && vaultBackup && vaultBackup.username && vaultBackup.username.toLowerCase() === username.trim().toLowerCase()) {
+    restoreAccountFromVault(vaultBackup);
+    const updated = getAllAccounts();
+    account = updated.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
+  }
+
   if (!account) {
     throw new Error('Operative not found with this username.');
   }

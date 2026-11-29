@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import {
   registerAccount,
   loginAccount,
+  restoreAccountFromVault,
   getPublicProfile,
   searchPlayers,
   updateTrainingProgress,
@@ -75,6 +76,16 @@ app.post('/api/cyber/auth/register', (req, res) => {
 app.post('/api/cyber/auth/login', (req, res) => {
   try {
     const profile = loginAccount(req.body);
+    res.json({ success: true, profile });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 2b. Vault: Restore Account from Client
+app.post('/api/cyber/vault/restore', (req, res) => {
+  try {
+    const profile = restoreAccountFromVault(req.body);
     res.json({ success: true, profile });
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });

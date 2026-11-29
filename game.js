@@ -1348,21 +1348,156 @@ function continueAsGuest() {
   closeAuthModal();
 }
 
+// ============ LOCAL ACCOUNT VAULT (OFFLINE & RECOVERY REDUNDANCY) ============
+function getLocalAccountVault() {
+  try {
+    const raw = localStorage.getItem('cybergames_vault_accounts');
+    return raw ? JSON.parse(raw) : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveAccountToLocalVault(profile, pin = '') {
+  if (!profile || !profile.username || profile.username.startsWith('Guest_')) return;
+  try {
+    const vault = getLocalAccountVault();
+    const key = profile.username.toLowerCase();
+    const existing = vault[key] || {};
+    vault[key] = {
+      username: profile.username,
+      pin: pin || existing.pin || '',
+      profile: {
+        ...(existing.profile || {}),
+        ...profile
+      },
+      lastUsed: new Date().toISOString()
+    };
+    localStorage.setItem('cybergames_vault_accounts', JSON.stringify(vault));
+  } catch (e) {}
+}
+
+function fillSavedVaultAccount(username, pin) {
+  sounds.click();
+  const uInput = document.getElementById('loginUsernameInput');
+  const pInput = document.getElementById('loginPinInput');
+  if (uInput) uInput.value = username;
+  if (pInput) {
+    if (pin) pInput.value = pin;
+    pInput.focus();
+  }
+}
+
+function renderVaultAccountsList() {
+  const container = document.getElementById('savedVaultAccountsContainer');
+  const list = document.getElementById('savedVaultAccountsList');
+  if (!container || !list) return;
+
+  const vault = getLocalAccountVault();
+  const keys = Object.keys(vault);
+  if (keys.length === 0) {
+    container.classList.add('hidden');
+    return;
+  }
+
+  container.classList.remove('hidden');
+  list.innerHTML = keys.map(k => {
+    const item = vault[k];
+    const u = item.username || k;
+    const av = (item.profile && item.profile.avatar) || '👨‍💻';
+    const pin = item.pin || '';
+    return `
+      <button type="button" onclick="fillSavedVaultAccount('${escapeHtml(u)}', '${escapeHtml(pin)}')" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-cyan-500/20 border border-slate-700 hover:border-cyan-400 text-cyan-300 flex items-center gap-1.5 transition-all text-xs font-mono-cyber shadow-sm">
+        <span>${typeof av === 'string' && av.length <= 4 ? av : '👤'}</span>
+        <span class="font-bold">${escapeHtml(u)}</span>
+      </button>
+    `;
+  }).join('');
+}
+
 function switchAuthTab(tab) {
   sounds.click();
   state.authTab = tab;
   const isReg = tab === 'register';
+  const isRecover = tab === 'recover';
 
-  document.getElementById('authTabRegisterBtn').className = isReg
-    ? 'py-2.5 rounded-lg bg-cyan-500 text-slate-950 font-bold transition-all flex items-center justify-center gap-1.5'
-    : 'py-2.5 rounded-lg text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5';
+  const regBtn = document.getElementById('authTabRegisterBtn');
+  const logBtn = document.getElementById('authTabLoginBtn');
+  const recBtn = document.getElementById('authTabRecoverBtn');
 
-  document.getElementById('authTabLoginBtn').className = !isReg
-    ? 'py-2.5 rounded-lg bg-cyan-500 text-slate-950 font-bold transition-all flex items-center justify-center gap-1.5'
-    : 'py-2.5 rounded-lg text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1.5';
+  if (regBtn) {
+    regBtn.className = isReg
+      ? 'py-2 rounded-lg bg-cyan-500 text-slate-950 font-bold transition-all flex items-center justify-center gap-1 text-[11px]'
+      : 'py-2 rounded-lg text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1 text-[11px]';
+  }
+  if (logBtn) {
+    logBtn.className = (!isReg && !isRecover)
+      ? 'py-2 rounded-lg bg-cyan-500 text-slate-950 font-bold transition-all flex items-center justify-center gap-1 text-[11px]'
+      : 'py-2 rounded-lg text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1 text-[11px]';
+  }
+  if (recBtn) {
+    recBtn.className = isRecover
+      ? 'py-2 rounded-lg bg-amber-500 text-slate-950 font-bold transition-all flex items-center justify-center gap-1 text-[11px]'
+      : 'py-2 rounded-lg text-slate-400 hover:text-white transition-all flex items-center justify-center gap-1 text-[11px]';
+  }
 
-  document.getElementById('regForm').classList.toggle('hidden', !isReg);
-  document.getElementById('loginForm').classList.toggle('hidden', isReg);
+  const regForm = document.getElementById('regForm');
+  const logForm = document.getElementById('loginForm');
+  const recForm = document.getElementById('recoverForm');
+
+  if (regForm) regForm.classList.toggle('hidden', !isReg);
+  if (logForm) logForm.classList.toggle('hidden', isReg || isRecover);
+  if (recForm) recForm.classList.toggle('hidden', !isRecover);
+
+  if (!isReg && !isRecover) {
+    renderVaultAccountsList();
+  }
+}
+
+// Log Out Handler
+function handleLogOut() {
+  sounds.click();
+  const confirmOut = confirm('আপনি কি নিশ্চিত যে আপনি অ্যাকাউন্ট থেকে লগআউট করতে চান?');
+  if (!confirmOut) return;
+
+  const currentU = state.account.username;
+  const guestName = 'Guest_' + Math.floor(1000 + Math.random() * 9000);
+
+  state.account = {
+    username: guestName,
+    gender: 'male',
+    avatar: '🔰',
+    division: 'Dhaka',
+    institution: 'Cyber Sentinel Academy',
+    level: 1,
+    level4Completed: false,
+    completedMissions: [],
+    xp: 0,
+    trophies: 100,
+    rank: 'Script Kiddie',
+    battles: { total: 0, wins: 0, losses: 0, winStreak: 0, matchHistory: [] },
+    streak: { current: 1, highest: 1, lastClaimDate: null, totalClaims: 1 }
+  };
+
+  localStorage.removeItem('cyber_user');
+  localStorage.removeItem('cyber_gender');
+  localStorage.removeItem('cyber_avatar');
+  localStorage.removeItem('cyber_division');
+  localStorage.removeItem('cyber_institution');
+  localStorage.removeItem('cyber_l4_done');
+  localStorage.removeItem('cyber_missions');
+  localStorage.removeItem('cyber_xp');
+  localStorage.removeItem('cyber_trophies');
+
+  syncLocalProfileHUD();
+  renderProfileStats();
+  checkCombatGate();
+
+  const hudLogoutBtn = document.getElementById('hudLogoutBtn');
+  if (hudLogoutBtn) hudLogoutBtn.classList.add('hidden');
+
+  alert(`👋 সফলভাবে লগআউট সম্পন্ন হয়েছে। Operative ${currentU} এর সেশন সমাপ্ত।`);
+  switchMainTab('training');
 }
 
 function selectAuthGender(gender) {
@@ -1416,14 +1551,14 @@ function initAvatarPickers() {
 
 function chooseAuthAvatar(av, btn) {
   selectedPresetAvatar = av;
-  state.authUploadedPhoto = null; // Clear uploaded photo if selecting preset
+  state.authUploadedPhoto = null;
   document.getElementById('authPhotoPreviewBox').innerHTML = `<span id="authPhotoPreviewIcon" class="text-2xl">${av}</span>`;
   document.getElementById('authPhotoName').textContent = 'Preset avatar selected';
   document.querySelectorAll('.avatar-cell').forEach(b => b.classList.remove('border-cyan-400', 'bg-cyan-500/20'));
   btn.classList.add('border-cyan-400', 'bg-cyan-500/20');
 }
 
-// Register Submission
+// Register Submission with Vault Persistence Redundancy
 async function handleRegisterSubmit(e) {
   e.preventDefault();
   sounds.click();
@@ -1435,6 +1570,29 @@ async function handleRegisterSubmit(e) {
   const gender = state.authSelectedGender;
   const securityQuestion = document.getElementById('regSecQuestionSelect') ? document.getElementById('regSecQuestionSelect').value : '';
   const securityAnswer = document.getElementById('regSecAnswerInput') ? document.getElementById('regSecAnswerInput').value.trim() : '';
+
+  // Local vault profile backup
+  const recoveryKey = `KEY-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const localProfile = {
+    username,
+    gender,
+    avatar,
+    division,
+    institution,
+    level: 1,
+    level4Completed: false,
+    completedMissions: [],
+    xp: 0,
+    trophies: 100,
+    rank: 'Script Kiddie',
+    recoveryKey,
+    securityQuestion,
+    streak: { current: 1, highest: 1, lastClaimDate: new Date().toISOString().split('T')[0], totalClaims: 1 },
+    battles: { total: 0, wins: 0, losses: 0, winStreak: 0, highestTrophies: 100, matchHistory: [] },
+    badges: ['recruit_2026'],
+    createdAt: new Date().toISOString()
+  };
+  saveAccountToLocalVault(localProfile, pin);
 
   try {
     const res = await fetch(API_BASE + '/api/cyber/auth/register', {
@@ -1454,44 +1612,85 @@ async function handleRegisterSubmit(e) {
 
     const data = await res.json();
     if (data.success && data.profile) {
+      saveAccountToLocalVault(data.profile, pin);
       applySignedInProfile(data.profile);
       if (data.profile.recoveryKey) {
         showRecoveryKeyModal(data.profile.recoveryKey);
       } else {
-        alert(`🎉 Welcome, Operative ${data.profile.username}! Your persistent CyberGameS account is created.`);
+        alert(`🎉 স্বাগতম Operative ${data.profile.username}! আপনার অ্যাকাউন্ট সফলভাবে তৈরি ও সেভ হয়েছে।`);
       }
     } else {
-      alert(data.error || 'Registration failed.');
+      alert(data.error || 'রেজিস্ট্রেশন ব্যর্থ হয়েছে।');
     }
   } catch (err) {
-    alert('Server network error. Please try again.');
+    // Graceful offline fallback: Activate local vault account immediately
+    applySignedInProfile(localProfile);
+    showRecoveryKeyModal(localProfile.recoveryKey);
+    // Background retry restore
+    setTimeout(() => {
+      fetch(API_BASE + '/api/cyber/vault/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...localProfile, pin })
+      }).catch(() => {});
+    }, 3000);
   }
 }
 
-// Login Submission
+// Login Submission with Self-Healing Vault Redundancy
 async function handleLoginSubmit(e) {
   e.preventDefault();
   sounds.click();
   const username = document.getElementById('loginUsernameInput').value.trim();
   const pin = document.getElementById('loginPinInput').value.trim();
 
+  const vault = getLocalAccountVault();
+  const vaultItem = vault[username.toLowerCase()];
+
   try {
     const res = await fetch(API_BASE + '/api/cyber/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, pin })
+      body: JSON.stringify({
+        username,
+        pin,
+        vaultBackup: vaultItem ? vaultItem.profile : null
+      })
     });
 
     const data = await res.json();
     if (data.success && data.profile) {
+      saveAccountToLocalVault(data.profile, pin);
       applySignedInProfile(data.profile);
-      alert(`🔑 Welcome back, Operative ${data.profile.username}!`);
-    } else {
-      alert(data.error || 'Login failed. Invalid username or PIN.');
+      alert(`🔑 স্বাগতম, Operative ${data.profile.username}!`);
+      return;
+    } else if (data.error && data.error.includes('PIN')) {
+      alert(data.error);
+      return;
     }
   } catch (err) {
-    alert('Server network error. Please try again.');
+    // Network timeout or cold start on server
   }
+
+  // Vault fallback authentication:
+  if (vaultItem) {
+    if (!vaultItem.pin || vaultItem.pin === pin) {
+      applySignedInProfile(vaultItem.profile);
+      alert(`🔑 স্বাগতম Operative ${vaultItem.profile.username}! সংরক্ষিত ভল্ট থেকে সফলভাবে লগইন হয়েছে।`);
+      // Background restoration to server
+      fetch(API_BASE + '/api/cyber/vault/restore', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...(vaultItem.profile || {}), pin })
+      }).catch(() => {});
+      return;
+    } else {
+      alert('ভুল পিন বা পাসওয়ার্ড দেওয়া হয়েছে। পুনরায় চেষ্টা করুন।');
+      return;
+    }
+  }
+
+  alert('লগইন ব্যর্থ হয়েছে। ইউজারনেম খুঁজে পাওয়া যায়নি অথবা সার্ভার কানেকশন নেই।');
 }
 
 function applySignedInProfile(profile) {
@@ -1591,14 +1790,26 @@ async function checkAndFetchServerProfile() {
         state.account.division = data.profile.division || state.account.division;
         state.account.institution = data.profile.institution || state.account.institution || 'Cyber Sentinel Academy';
         state.account.streak = data.profile.streak || state.account.streak;
-        state.account.xp = data.profile.xp;
-        state.account.trophies = data.profile.trophies;
+        state.account.xp = Math.max(state.account.xp, data.profile.xp || 0);
+        state.account.trophies = Math.max(state.account.trophies, data.profile.trophies || 100);
         state.account.level4Completed = data.profile.level4Completed;
         state.account.rank = data.profile.rank;
         state.account.battles = data.profile.battles;
         saveLocalAccount();
+        saveAccountToLocalVault(state.account);
         syncLocalProfileHUD();
         checkCombatGate();
+      }
+    } else if (res.status === 404) {
+      // Self-healing: Render container wiped ephemeral memory. Resurrect from local vault!
+      const vault = getLocalAccountVault();
+      const item = vault[state.account.username.toLowerCase()];
+      if (item && item.profile) {
+        await fetch(API_BASE + '/api/cyber/vault/restore', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...item.profile, pin: item.pin || '1234' })
+        });
       }
     }
   } catch (e) {}
@@ -1649,6 +1860,12 @@ function syncLocalProfileHUD() {
     hudLic.className = state.account.level4Completed
       ? 'text-[8px] font-orbitron px-1 py-0.2 rounded bg-emerald-500/20 text-emerald-300 font-bold'
       : 'text-[8px] font-orbitron px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 font-bold';
+  }
+
+  const hudLogoutBtn = document.getElementById('hudLogoutBtn');
+  if (hudLogoutBtn) {
+    const isGuest = !state.account.username || state.account.username.startsWith('Guest_');
+    hudLogoutBtn.classList.toggle('hidden', isGuest);
   }
 }
 
@@ -3163,4 +3380,6 @@ if (typeof window !== 'undefined') {
   window.downloadOfficialCertificate = downloadOfficialCertificate;
   window.shareCertificateLinkedIn = shareCertificateLinkedIn;
   window.copyCertVerificationLink = copyCertVerificationLink;
+  window.handleLogOut = handleLogOut;
+  window.fillSavedVaultAccount = fillSavedVaultAccount;
 }
