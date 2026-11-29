@@ -123,6 +123,44 @@ class CyberSoundSynthesizer {
     } catch (e) {}
   }
 
+  keystroke() {
+    if (!this.enabled) return;
+    try {
+      this.init();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1200 + Math.random() * 400, now);
+      gain.gain.setValueAtTime(0.02, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    } catch (e) {}
+  }
+
+  siren() {
+    if (!this.enabled) return;
+    try {
+      this.init();
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(600, now);
+      osc.frequency.linearRampToValueAtTime(1050, now + 0.2);
+      osc.frequency.linearRampToValueAtTime(600, now + 0.4);
+      gain.gain.setValueAtTime(0.07, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.43);
+    } catch (e) {}
+  }
+
   victory() {
     if (!this.enabled) return;
     try {
@@ -628,6 +666,11 @@ function switchMainTab(tab) {
     commsBtn.className = tab === 'comms' ? 'px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold transition-all flex items-center gap-1.5 relative' : 'px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-1.5 relative';
   }
 
+  const termBtn = document.getElementById('tabTerminalBtn');
+  if (termBtn) {
+    termBtn.className = tab === 'terminal' ? 'px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold transition-all flex items-center gap-1.5' : 'px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-1.5';
+  }
+
   // Views
   document.getElementById('viewTraining').classList.toggle('hidden', tab !== 'training');
   document.getElementById('viewBattle').classList.toggle('hidden', tab !== 'battle');
@@ -635,10 +678,13 @@ function switchMainTab(tab) {
   document.getElementById('viewLeaderboard').classList.toggle('hidden', tab !== 'leaderboard');
   const viewComms = document.getElementById('viewComms');
   if (viewComms) viewComms.classList.toggle('hidden', tab !== 'comms');
+  const viewTerminal = document.getElementById('viewTerminal');
+  if (viewTerminal) viewTerminal.classList.toggle('hidden', tab !== 'terminal');
 
   if (tab === 'comms') initCommsHub();
   else stopCommsPolling();
 
+  if (tab === 'terminal') initTerminal();
   if (tab === 'battle') checkCombatGate();
   if (tab === 'profile') renderProfileStats();
   if (tab === 'leaderboard') fetchTrophyLeaderboard();
@@ -1384,6 +1430,7 @@ async function handleRegisterSubmit(e) {
   const username = document.getElementById('regUsernameInput').value.trim();
   const pin = document.getElementById('regPinInput').value.trim();
   const division = document.getElementById('regDivisionSelect').value;
+  const institution = document.getElementById('regInstitutionSelect') ? document.getElementById('regInstitutionSelect').value : 'Cyber Sentinel Academy';
   const avatar = state.authUploadedPhoto || selectedPresetAvatar;
   const gender = state.authSelectedGender;
   const securityQuestion = document.getElementById('regSecQuestionSelect') ? document.getElementById('regSecQuestionSelect').value : '';
@@ -1397,6 +1444,7 @@ async function handleRegisterSubmit(e) {
         username,
         pin,
         division,
+        institution,
         avatar,
         gender,
         securityQuestion,
@@ -1453,8 +1501,10 @@ function applySignedInProfile(profile) {
     gender: profile.gender || 'male',
     avatar: profile.avatar || '👨‍💻',
     division: profile.division || 'Dhaka',
+    institution: profile.institution || 'Cyber Sentinel Academy',
     level4Completed: !!profile.level4Completed,
     completedMissions: profile.completedMissions || [],
+    streak: profile.streak || { current: 1, highest: 1, lastClaimDate: null, totalClaims: 1 },
     xp: profile.xp || 0,
     trophies: profile.trophies || 100,
     rank: profile.rank || 'Script Kiddie',
@@ -1539,6 +1589,8 @@ async function checkAndFetchServerProfile() {
         state.account.avatar = data.profile.avatar || state.account.avatar;
         state.account.gender = data.profile.gender || state.account.gender;
         state.account.division = data.profile.division || state.account.division;
+        state.account.institution = data.profile.institution || state.account.institution || 'Cyber Sentinel Academy';
+        state.account.streak = data.profile.streak || state.account.streak;
         state.account.xp = data.profile.xp;
         state.account.trophies = data.profile.trophies;
         state.account.level4Completed = data.profile.level4Completed;
@@ -1557,6 +1609,8 @@ function saveLocalAccount() {
   localStorage.setItem('cyber_gender', state.account.gender);
   localStorage.setItem('cyber_avatar', state.account.avatar);
   localStorage.setItem('cyber_division', state.account.division);
+  if (state.account.institution) localStorage.setItem('cyber_institution', state.account.institution);
+  if (state.account.streak) localStorage.setItem('cyber_streak', JSON.stringify(state.account.streak));
   localStorage.setItem('cyber_l4_done', state.account.level4Completed ? 'true' : 'false');
   localStorage.setItem('cyber_missions', JSON.stringify(state.account.completedMissions));
   localStorage.setItem('cyber_xp', state.account.xp);
@@ -1576,6 +1630,11 @@ function syncLocalProfileHUD() {
     hudGender.className = state.account.gender === 'female'
       ? 'text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/40'
       : 'text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+  }
+
+  const hudStreak = document.getElementById('hudStreakCount');
+  if (hudStreak) {
+    hudStreak.textContent = state.account.streak ? (state.account.streak.current || 1) : 1;
   }
 
   const hudTro = document.getElementById('hudTrophies');
@@ -1615,6 +1674,10 @@ function renderProfileStats() {
 
   document.getElementById('profRank').textContent = state.account.rank;
   document.getElementById('profDivision').textContent = `Division: ${state.account.division} • Bangladesh`;
+  const profInst = document.getElementById('profInstitution');
+  if (profInst) profInst.textContent = `🏛️ ${state.account.institution || 'Cyber Sentinel Academy'}`;
+  const profStreak = document.getElementById('profStreak');
+  if (profStreak) profStreak.textContent = state.account.streak ? (state.account.streak.current || 1) : 1;
   document.getElementById('profTrophies').textContent = state.account.trophies;
   document.getElementById('profXP').textContent = state.account.xp.toLocaleString();
 
@@ -1731,14 +1794,41 @@ function challengeDossierPlayer() {
 function toggleLeaderboardType(type) {
   sounds.click();
   state.leaderboardType = type;
-  document.getElementById('lbTrophyBtn').className = type === 'trophies' ? 'px-3 py-1 rounded bg-amber-500 text-slate-950 font-bold' : 'px-3 py-1 rounded text-slate-400 hover:text-white';
-  document.getElementById('lbXPBtn').className = type === 'xp' ? 'px-3 py-1 rounded bg-cyan-500 text-slate-950 font-bold' : 'px-3 py-1 rounded text-slate-400 hover:text-white';
-  document.getElementById('lbMetricHeader').textContent = type === 'trophies' ? 'TROPHIES 🏆' : 'EXPERIENCE ⚡';
+
+  const btnTrophy = document.getElementById('lbTrophyBtn');
+  const btnXp = document.getElementById('lbXPBtn');
+  const btnUniv = document.getElementById('lbUnivBtn');
+  const btnDiv = document.getElementById('lbDivBtn');
+
+  if (btnTrophy) btnTrophy.className = type === 'trophies' ? 'px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white';
+  if (btnXp) btnXp.className = type === 'xp' ? 'px-3 py-1.5 rounded-lg bg-cyan-500 text-slate-950 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white';
+  if (btnUniv) btnUniv.className = type === 'universities' ? 'px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold' : 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white';
+  if (btnDiv) btnDiv.className = type === 'divisions' ? 'px-3 py-1.5 rounded-lg bg-purple-500 text-white font-bold' : 'px-3 py-1.5 rounded-lg text-slate-400 hover:text-white';
+
+  const metricHeader = document.getElementById('lbMetricHeader');
+  if (metricHeader) {
+    if (type === 'trophies') metricHeader.textContent = 'TROPHIES 🏆';
+    else if (type === 'xp') metricHeader.textContent = 'EXPERIENCE ⚡';
+    else if (type === 'universities') metricHeader.textContent = 'LEAGUE POINTS 🏛️';
+    else if (type === 'divisions') metricHeader.textContent = 'DIV POINTS 📍';
+  }
+
   fetchTrophyLeaderboard();
 }
 
 async function fetchTrophyLeaderboard() {
   try {
+    if (state.leaderboardType === 'universities' || state.leaderboardType === 'divisions') {
+      const res = await fetch(API_BASE + '/api/cyber/leagues');
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.success && data.leagues) {
+        if (state.leaderboardType === 'universities') renderInstitutionLeaderboard(data.leagues.institutions);
+        else renderDivisionLeaderboard(data.leagues.divisions);
+      }
+      return;
+    }
+
     const res = await fetch(API_BASE + '/api/cyber/trophy-leaderboard');
     if (!res.ok) return;
     const data = await res.json();
@@ -1746,6 +1836,60 @@ async function fetchTrophyLeaderboard() {
       renderLeaderboard(data.leaderboard);
     }
   } catch (e) {}
+}
+
+function renderInstitutionLeaderboard(institutions) {
+  const tbody = document.getElementById('leaderboardTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = (institutions || []).map((inst, idx) => {
+    const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+    return `
+      <tr class="hover:bg-slate-900/60 transition-all font-mono-cyber text-xs">
+        <td class="py-3 px-3 font-orbitron ${idx < 3 ? 'text-amber-400 font-bold text-sm' : 'text-slate-400'}">${rankMedal}</td>
+        <td class="py-3 px-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">🏛️</span>
+            <div>
+              <div class="font-bold text-white">${escapeHtml(inst.name)}</div>
+              <div class="text-[10px] text-slate-400">${inst.playersCount} Operatives • Top: @${escapeHtml(inst.topOperative)}</div>
+            </div>
+          </div>
+        </td>
+        <td class="py-3 px-3 text-slate-400">Avg ${inst.avgTrophies} 🏆</td>
+        <td class="py-3 px-3 text-right font-orbitron font-bold text-emerald-400">${inst.totalXp.toLocaleString()} ⚡</td>
+        <td class="py-3 px-3 text-right">
+          <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">University League</span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderDivisionLeaderboard(divisions) {
+  const tbody = document.getElementById('leaderboardTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = (divisions || []).map((div, idx) => {
+    const rankMedal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
+    return `
+      <tr class="hover:bg-slate-900/60 transition-all font-mono-cyber text-xs">
+        <td class="py-3 px-3 font-orbitron ${idx < 3 ? 'text-amber-400 font-bold text-sm' : 'text-slate-400'}">${rankMedal}</td>
+        <td class="py-3 px-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">📍</span>
+            <div>
+              <div class="font-bold text-white">${escapeHtml(div.name)} Division</div>
+              <div class="text-[10px] text-slate-400">${div.playersCount} Operatives • Top: @${escapeHtml(div.topOperative)}</div>
+            </div>
+          </div>
+        </td>
+        <td class="py-3 px-3 text-slate-400">Avg ${div.avgTrophies} 🏆</td>
+        <td class="py-3 px-3 text-right font-orbitron font-bold text-purple-400">${div.totalXp.toLocaleString()} ⚡</td>
+        <td class="py-3 px-3 text-right">
+          <span class="px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 text-[10px] font-bold">Division League</span>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 function renderLeaderboard(players) {
@@ -2464,6 +2608,491 @@ function copyRecoveryKey() {
   }
 }
 
+// ============ SIMULATED LINUX HACKER TERMINAL (CTF MINI-CONSOLE) ============
+let terminalCtfPuzzles = {
+  activeCves: [
+    { id: 'CVE-2026-4401', name: 'Log4Shell RCE in Gov Gateway', patched: false, points: 75 },
+    { id: 'CVE-2026-8812', name: 'BGP Route Hijack in Core Router', patched: false, points: 100 }
+  ],
+  hashes: [
+    { hash: '5f4dcc3b5aa765d61d8327deb882cf99', plain: 'password', cracked: false, points: 50 },
+    { hash: '098f6bcd4621d373cade4e832627b4f6', plain: 'test', cracked: false, points: 50 }
+  ]
+};
+
+function initTerminal() {
+  const screen = document.getElementById('terminalScreen');
+  if (!screen || screen.children.length > 0) return;
+  
+  writeTerminalLine('====================================================================', 'text-emerald-500');
+  writeTerminalLine('🔒 SENTINELX BASH TERMINAL v5.2 (x86_64-pc-linux-gnu)', 'text-emerald-400 font-bold');
+  writeTerminalLine('🛡️ TACTICAL DEFENSE & CTF SIMULATION ENVIRONMENT INITIALIZED', 'text-cyan-400');
+  writeTerminalLine('Type "help" for tactical commands or click quick chips above.', 'text-slate-400');
+  writeTerminalLine('====================================================================', 'text-emerald-500');
+  writeTerminalLine('');
+}
+
+function writeTerminalLine(text, className = 'text-emerald-400') {
+  const screen = document.getElementById('terminalScreen');
+  if (!screen) return;
+  const p = document.createElement('div');
+  p.className = `${className} leading-relaxed font-mono-cyber`;
+  p.innerHTML = text;
+  screen.appendChild(p);
+  screen.scrollTop = screen.scrollHeight;
+}
+
+function clearTerminalScreen() {
+  sounds.click();
+  const screen = document.getElementById('terminalScreen');
+  if (screen) {
+    screen.innerHTML = '';
+    initTerminal();
+  }
+}
+
+function runTerminalQuick(cmd) {
+  const input = document.getElementById('terminalInput');
+  if (input) {
+    input.value = cmd;
+    executeTerminalCommand(cmd);
+  }
+}
+
+function handleTerminalSubmit(e) {
+  e.preventDefault();
+  const input = document.getElementById('terminalInput');
+  if (!input) return;
+  const cmd = input.value.trim();
+  if (!cmd) return;
+  input.value = '';
+  executeTerminalCommand(cmd);
+}
+
+function executeTerminalCommand(rawCmd) {
+  sounds.keystroke();
+  writeTerminalLine(`<span class="text-emerald-400 font-bold">root@sentinelx:~#</span> <span class="text-white">${escapeHtml(rawCmd)}</span>`);
+  
+  const parts = rawCmd.trim().split(/\s+/);
+  const cmd = parts[0].toLowerCase();
+  const args = parts.slice(1);
+
+  switch (cmd) {
+    case 'help':
+      writeTerminalLine('AVAILABLE TACTICAL COMMANDS:', 'text-amber-400 font-bold');
+      writeTerminalLine('  • whoami                   Display current operative call sign & clearance');
+      writeTerminalLine('  • scan                     Perform national network reconnaissance');
+      writeTerminalLine('  • nmap &lt;target-ip&gt;         Execute port scan and service probe');
+      writeTerminalLine('  • cve                      List active national zero-day CVE alerts');
+      writeTerminalLine('  • patch &lt;cve-id&gt;           Apply cryptographic defense patch (+XP)');
+      writeTerminalLine('  • decrypt &lt;hash/text&gt;      Crack encrypted hashes for intelligence points');
+      writeTerminalLine('  • streak                   Inspect / claim daily defense streak');
+      writeTerminalLine('  • clear                    Clear terminal screen buffers');
+      writeTerminalLine('  • cert                     View verifiable cybersecurity credential ID');
+      break;
+
+    case 'whoami':
+      writeTerminalLine(`OPERATIVE: ${state.account.username.toUpperCase()}`, 'text-cyan-300 font-bold');
+      writeTerminalLine(`AFFILIATION: ${state.account.institution || 'Cyber Sentinel Academy'}`, 'text-slate-300');
+      writeTerminalLine(`DIVISION: ${state.account.division} • Bangladesh`, 'text-slate-300');
+      writeTerminalLine(`RANK CLEARANCE: ${state.account.rank}`, 'text-amber-400 font-bold');
+      writeTerminalLine(`XP: ${state.account.xp.toLocaleString()} ⚡ | TROPHIES: ${state.account.trophies} 🏆`, 'text-emerald-400');
+      writeTerminalLine(`COMBAT LICENSE: ${state.account.level4Completed ? 'ACTIVE (LEVEL 5 UNLOCKED)' : 'LOCKED (LEVEL 1-4 IN PROGRESS)'}`, state.account.level4Completed ? 'text-emerald-400' : 'text-amber-400');
+      break;
+
+    case 'scan':
+      writeTerminalLine('[+] Initiating national subnet sweep across Bangladesh Cyber Infrastructure...', 'text-cyan-400');
+      setTimeout(() => {
+        writeTerminalLine('[-] Node 1: 192.168.1.1 (Gov Core Gateway) - [ACTIVE]', 'text-emerald-400');
+        writeTerminalLine('[-] Node 2: 103.230.104.5 (National Banking Switch) - [PROTECTED]', 'text-emerald-400');
+        writeTerminalLine('[-] Node 3: 172.16.4.22 (Power Grid SCADA Internal) - [⚠️ VULNERABLE TO CVE-2026-4401]', 'text-rose-400 font-bold');
+        sounds.siren();
+      }, 350);
+      break;
+
+    case 'nmap':
+      const target = args[0] || '192.168.1.1';
+      writeTerminalLine(`Starting Nmap 7.94 ( https://nmap.org ) at 2026-11-23 ...`, 'text-slate-400');
+      writeTerminalLine(`Nmap scan report for ${target}:`, 'text-cyan-300');
+      writeTerminalLine('PORT     STATE SERVICE     VERSION', 'text-amber-400 font-bold');
+      writeTerminalLine('22/tcp   open  ssh         OpenSSH 9.6p1 Debian', 'text-emerald-400');
+      writeTerminalLine('80/tcp   open  http        nginx 1.24.0', 'text-emerald-400');
+      writeTerminalLine('443/tcp  open  ssl/https   SentinelX Secure Reverse Proxy', 'text-emerald-400');
+      writeTerminalLine('3306/tcp open  mysql       MySQL 8.0.35 (UNAUTHENTICATED ACCESS RISK)', 'text-rose-400 font-bold');
+      writeTerminalLine('Target analysis complete: 1 critical misconfiguration identified on Port 3306.', 'text-amber-300');
+      break;
+
+    case 'cve':
+      writeTerminalLine('ACTIVE CYBER THREAT & CVE REGISTRY:', 'text-amber-400 font-bold');
+      terminalCtfPuzzles.activeCves.forEach(c => {
+        const status = c.patched ? '<span class="text-emerald-400">[PATCHED ✓]</span>' : '<span class="text-rose-400 animate-pulse">[EXPLOITABLE ⚠️]</span>';
+        writeTerminalLine(`  • ${c.id}: ${c.name} ${status} (+${c.points} XP)`);
+      });
+      break;
+
+    case 'patch':
+      const cveId = (args[0] || '').toUpperCase();
+      const cve = terminalCtfPuzzles.activeCves.find(c => c.id.toUpperCase() === cveId);
+      if (!cve) {
+        writeTerminalLine(`[-] Unknown or unlisted CVE ID: "${args[0] || ''}". Type "cve" to view active vulnerabilities.`, 'text-rose-400');
+      } else if (cve.patched) {
+        writeTerminalLine(`[-] ${cve.id} is already patched and secure.`, 'text-amber-400');
+      } else {
+        cve.patched = true;
+        state.account.xp = (state.account.xp || 0) + cve.points;
+        const scoreEl = document.getElementById('terminalScore');
+        if (scoreEl) scoreEl.textContent = state.account.xp.toLocaleString();
+        syncLocalProfileHUD();
+        syncLocalProfileStorage();
+        sounds.victory();
+        triggerConfetti();
+        writeTerminalLine(`[+] Applying cryptographically verified hotfix for ${cve.id}...`, 'text-cyan-400');
+        writeTerminalLine(`[✓] SUCCESS: Vulnerability neutralized! Awarded +${cve.points} Defense XP!`, 'text-emerald-400 font-bold');
+        syncTrainingProgress(null, cve.points);
+      }
+      break;
+
+    case 'decrypt':
+    case 'crack':
+      const hashInput = args[0];
+      if (!hashInput) {
+        writeTerminalLine('[-] Usage: decrypt &lt;hash&gt; (Try: decrypt 5f4dcc3b5aa765d61d8327deb882cf99)', 'text-amber-400');
+        return;
+      }
+      const match = terminalCtfPuzzles.hashes.find(h => h.hash.toLowerCase() === hashInput.toLowerCase());
+      if (match) {
+        if (match.cracked) {
+          writeTerminalLine(`[✓] Hash already resolved: ${match.hash} -> "${match.plain}"`, 'text-amber-400');
+        } else {
+          match.cracked = true;
+          state.account.xp = (state.account.xp || 0) + match.points;
+          const scoreEl = document.getElementById('terminalScore');
+          if (scoreEl) scoreEl.textContent = state.account.xp.toLocaleString();
+          syncLocalProfileHUD();
+          syncLocalProfileStorage();
+          sounds.victory();
+          triggerConfetti();
+          writeTerminalLine(`[+] Decrypting hash via rainbow dictionary tables...`, 'text-cyan-400');
+          writeTerminalLine(`[✓] CRACKED! Plaintext = "${match.plain}". Intelligence XP +${match.points}!`, 'text-emerald-400 font-bold');
+          syncTrainingProgress(null, match.points);
+        }
+      } else {
+        writeTerminalLine(`[-] Hash decrypt failed: Pattern not found in local cyber cache.`, 'text-rose-400');
+      }
+      break;
+
+    case 'streak':
+      openStreakModal();
+      writeTerminalLine(`[+] Opened Daily Hack Streak terminal dialog. Current Streak: ${state.account.streak ? state.account.streak.current : 1} days.`, 'text-orange-400');
+      break;
+
+    case 'cert':
+      openCertificateModal();
+      writeTerminalLine(`[+] Generated Verifiable Cybersecurity Credential modal for ${state.account.username}.`, 'text-cyan-400');
+      break;
+
+    case 'clear':
+      clearTerminalScreen();
+      break;
+
+    default:
+      writeTerminalLine(`[-] Command not recognized: "${escapeHtml(cmd)}". Type "help" for tactical commands.`, 'text-rose-400');
+      break;
+  }
+}
+
+// ============ DAILY CYBER STREAK & HACK BONUS ============
+function openStreakModal() {
+  sounds.click();
+  const modal = document.getElementById('streakModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+
+  const streak = state.account.streak || { current: 1, highest: 1, lastClaimDate: null };
+  const curEl = document.getElementById('streakModalCurrent');
+  if (curEl) curEl.textContent = streak.current || 1;
+  const highEl = document.getElementById('streakModalHighest');
+  if (highEl) highEl.textContent = streak.highest || streak.current || 1;
+
+  renderStreak7DayGrid(streak.current || 1);
+
+  const statusEl = document.getElementById('streakClaimStatusMsg');
+  if (statusEl) statusEl.classList.add('hidden');
+}
+
+function closeStreakModal() {
+  const modal = document.getElementById('streakModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function renderStreak7DayGrid(currentStreak) {
+  const grid = document.getElementById('streak7DayGrid');
+  if (!grid) return;
+  const dayIndex = ((currentStreak - 1) % 7) + 1;
+
+  let html = '';
+  for (let i = 1; i <= 7; i++) {
+    const isCompleted = i < dayIndex;
+    const isCurrent = i === dayIndex;
+    const bonusXp = 50 + i * 20;
+    
+    html += `
+      <div class="p-2 rounded-lg border text-center transition-all ${
+        isCurrent
+          ? 'border-amber-400 bg-amber-500/20 text-amber-300 font-bold shadow-md shadow-amber-500/20 scale-105'
+          : isCompleted
+          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+          : 'border-slate-800 bg-slate-950 text-slate-500'
+      }">
+        <div class="text-[9px] uppercase">Day ${i}</div>
+        <div class="text-sm my-0.5">${i === 7 ? '👑' : isCompleted ? '✓' : '🔥'}</div>
+        <div class="text-[9px] font-bold">+${bonusXp}</div>
+      </div>
+    `;
+  }
+  grid.innerHTML = html;
+}
+
+async function claimDailyStreakAction() {
+  sounds.click();
+  const btn = document.getElementById('btnClaimDailyStreak');
+  const statusEl = document.getElementById('streakClaimStatusMsg');
+
+  try {
+    if (btn) btn.disabled = true;
+    const res = await fetch(API_BASE + '/api/cyber/streak/claim', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: state.account.username })
+    });
+    const data = await res.json();
+
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      if (data.alreadyClaimed) {
+        statusEl.className = 'text-xs font-mono-cyber p-2.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300';
+        statusEl.textContent = data.message || 'আজকের বোনাস ইতোমধ্যে ক্লেইম করা হয়েছে!';
+      } else {
+        statusEl.className = 'text-xs font-mono-cyber p-2.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold';
+        statusEl.textContent = data.message || `🎉 +${data.xpAwarded} XP বোনাস অর্জিত!`;
+        sounds.victory();
+        triggerConfetti();
+
+        if (!state.account.streak) state.account.streak = { current: 1, highest: 1, totalClaims: 1 };
+        state.account.streak.current = data.streak;
+        state.account.streak.highest = Math.max(state.account.streak.highest || 1, data.streak);
+        state.account.xp = data.newTotalXp || (state.account.xp + data.xpAwarded);
+
+        syncLocalProfileHUD();
+        syncLocalProfileStorage();
+        renderStreak7DayGrid(data.streak);
+      }
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.classList.remove('hidden');
+      statusEl.className = 'text-xs font-mono-cyber p-2.5 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300';
+      statusEl.textContent = 'বোনাস ক্লেইম করতে সমস্যা হয়েছে। অনুগ্রহ করে পুনরায় চেষ্টা করুন।';
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// ============ VERIFIABLE CYBER DEFENSE CERTIFICATE GENERATOR ============
+let activeCertificateData = null;
+
+async function openCertificateModal() {
+  sounds.click();
+  const modal = document.getElementById('certModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+
+  try {
+    const res = await fetch(API_BASE + `/api/cyber/certificate/${encodeURIComponent(state.account.username)}`);
+    if (res.ok) {
+      activeCertificateData = await res.json();
+    } else {
+      activeCertificateData = {
+        certId: `CS-${Math.floor(1000 + Math.random() * 9000)}-${Math.floor(1000 + Math.random() * 9000)}`,
+        username: state.account.username,
+        institution: state.account.institution || 'Cyber Sentinel Academy',
+        division: state.account.division || 'Dhaka',
+        rank: state.account.rank,
+        xp: state.account.xp,
+        issueDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+        verificationUrl: window.location.href
+      };
+    }
+  } catch (e) {
+    activeCertificateData = {
+      certId: `CS-2026-VAL-4891`,
+      username: state.account.username,
+      institution: state.account.institution || 'Cyber Sentinel Academy',
+      division: state.account.division || 'Dhaka',
+      rank: state.account.rank,
+      xp: state.account.xp,
+      issueDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+      verificationUrl: window.location.href
+    };
+  }
+
+  const idEl = document.getElementById('certDisplayId');
+  if (idEl) idEl.textContent = activeCertificateData.certId;
+
+  renderOfficialCertificateCanvas(activeCertificateData);
+}
+
+function closeCertificateModal() {
+  const modal = document.getElementById('certModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function renderOfficialCertificateCanvas(data) {
+  const canvas = document.getElementById('certCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+
+  // Background
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, '#030712');
+  grad.addColorStop(0.5, '#082f49');
+  grad.addColorStop(1, '#020617');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Outer Gold / Cyan Holographic Border
+  ctx.strokeStyle = '#06b6d4';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(18, 18, w - 36, h - 36);
+
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(26, 26, w - 52, h - 52);
+
+  // Corner Ornaments
+  const cornerSize = 40;
+  const corners = [
+    [26, 26], [w - 26 - cornerSize, 26],
+    [26, h - 26 - cornerSize], [w - 26 - cornerSize, h - 26 - cornerSize]
+  ];
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  corners.forEach(([x, y]) => {
+    ctx.strokeRect(x, y, cornerSize, cornerSize);
+  });
+
+  // Top National Header
+  ctx.fillStyle = '#f59e0b';
+  ctx.font = 'bold 15px Orbitron, monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('SENTINELX DEFENSE LAB • BANGLADESH CYBER COMMAND', w / 2, 70);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 32px Orbitron, sans-serif';
+  ctx.fillText('CERTIFICATE OF CYBER EXCELLENCE', w / 2, 115);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '13px "Fira Code", monospace';
+  ctx.fillText('THIS HIGH-LEVEL SECURITY CREDENTIAL IS DULY AWARDED TO', w / 2, 155);
+
+  // Operative Name
+  ctx.fillStyle = '#10b981';
+  ctx.font = '900 38px Orbitron, sans-serif';
+  ctx.fillText(data.username.toUpperCase(), w / 2, 215);
+
+  // Institution & Division
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = 'bold 17px "Fira Code", monospace';
+  ctx.fillText(`${data.institution}  •  ${data.division} Division`, w / 2, 255);
+
+  // Qualification description
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '14px "Fira Code", monospace';
+  const desc = 'For demonstrating exceptional offensive & defensive cybersecurity aptitude, threat analysis,';
+  const desc2 = 'incident response proficiency, and active participation in the National Cyber Defense League.';
+  ctx.fillText(desc, w / 2, 305);
+  ctx.fillText(desc2, w / 2, 330);
+
+  // Badge & Clearance Box
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+  ctx.fillRect(w / 2 - 280, 360, 560, 75);
+  ctx.strokeStyle = '#06b6d4';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(w / 2 - 280, 360, 560, 75);
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'bold 13px Orbitron, sans-serif';
+  ctx.fillText(`RANK: ${data.rank.toUpperCase()}`, w / 2 - 140, 395);
+  ctx.fillText(`TOTAL SCORE: ${data.xp.toLocaleString()} XP`, w / 2 + 140, 395);
+
+  ctx.fillStyle = '#a855f7';
+  ctx.font = '11px "Fira Code", monospace';
+  ctx.fillText(`STATUS: VERIFIED DEFENDER  •  LEVEL 5 READY`, w / 2, 420);
+
+  // Bottom Metadata: Date, Cert ID, Signature
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#64748b';
+  ctx.font = '11px "Fira Code", monospace';
+  ctx.fillText(`ISSUE DATE: ${data.issueDate}`, 50, 520);
+  ctx.fillText(`CREDENTIAL ID: ${data.certId}`, 50, 540);
+  ctx.fillText(`SEAL: SHA256-DIGITALLY-SIGNED`, 50, 560);
+
+  // Simulated QR Code Box on right
+  const qrX = w - 160;
+  const qrY = 470;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(qrX, qrY, 90, 90);
+  ctx.fillStyle = '#030712';
+  for (let r = 0; r < 7; r++) {
+    for (let c = 0; c < 7; c++) {
+      if ((r + c) % 2 === 0 || (r === 0 || r === 6 || c === 0 || c === 6)) {
+        ctx.fillRect(qrX + 6 + c * 11, qrY + 6 + r * 11, 8, 8);
+      }
+    }
+  }
+
+  ctx.fillStyle = '#64748b';
+  ctx.font = '9px "Fira Code", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('SCAN TO VERIFY', qrX + 45, qrY + 105);
+
+  // Official Signature
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = 'italic 18px cursive, sans-serif';
+  ctx.fillText('Sakilur Rashid', w / 2, 530);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '10px Orbitron, monospace';
+  ctx.fillText('CHIEF DIRECTOR • SENTINELX CYBER DEFENSE', w / 2, 550);
+}
+
+function downloadOfficialCertificate() {
+  sounds.click();
+  const canvas = document.getElementById('certCanvas');
+  if (!canvas) return;
+  const a = document.createElement('a');
+  a.download = `SentinelX-Cyber-Certificate-${state.account.username}.png`;
+  a.href = canvas.toDataURL('image/png');
+  a.click();
+}
+
+function shareCertificateLinkedIn() {
+  sounds.click();
+  const certId = activeCertificateData ? activeCertificateData.certId : 'CS-2026';
+  const url = encodeURIComponent(window.location.origin + window.location.pathname);
+  const text = encodeURIComponent(`I just earned my official Cyber Security Operative Certificate (${certId}) on SentinelX CyberGameS! Join the National Cyber Defense League in Bangladesh:`);
+  window.open(`https://www.linkedin.com/sharing/share-offsite/?url=${url}&summary=${text}`, '_blank');
+}
+
+function copyCertVerificationLink() {
+  sounds.click();
+  const link = window.location.origin + window.location.pathname + `?cert=${activeCertificateData ? activeCertificateData.certId : 'CS-2026'}`;
+  navigator.clipboard.writeText(link).then(() => {
+    alert('✅ Verification link copied to clipboard: ' + link);
+  });
+}
 
 // Explicit Window Exports for 100% Reliable HTML onclick Binding
 if (typeof window !== 'undefined') {
@@ -2522,5 +3151,16 @@ if (typeof window !== 'undefined') {
   window.showRecoveryKeyModal = showRecoveryKeyModal;
   window.closeRecoveryKeyModal = closeRecoveryKeyModal;
   window.copyRecoveryKey = copyRecoveryKey;
-
+  window.initTerminal = initTerminal;
+  window.clearTerminalScreen = clearTerminalScreen;
+  window.runTerminalQuick = runTerminalQuick;
+  window.handleTerminalSubmit = handleTerminalSubmit;
+  window.openStreakModal = openStreakModal;
+  window.closeStreakModal = closeStreakModal;
+  window.claimDailyStreakAction = claimDailyStreakAction;
+  window.openCertificateModal = openCertificateModal;
+  window.closeCertificateModal = closeCertificateModal;
+  window.downloadOfficialCertificate = downloadOfficialCertificate;
+  window.shareCertificateLinkedIn = shareCertificateLinkedIn;
+  window.copyCertVerificationLink = copyCertVerificationLink;
 }

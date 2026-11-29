@@ -45,7 +45,7 @@ export function generateRecoveryKey() {
   return `KEY-${part}-${digits}`;
 }
 
-export function registerAccount({ username, pin, division, avatar, gender, securityQuestion, securityAnswer }) {
+export function registerAccount({ username, pin, division, institution, avatar, gender, securityQuestion, securityAnswer }) {
   if (!username || typeof username !== 'string') {
     throw new Error('Username is required (3-18 characters, alphanumeric)');
   }
@@ -70,6 +70,7 @@ export function registerAccount({ username, pin, division, avatar, gender, secur
 
   const cleanAnswer = securityAnswer ? String(securityAnswer).trim().toLowerCase() : '';
   const securityAnswerHash = cleanAnswer ? hashPin(cleanAnswer) : null;
+  const todayStr = new Date().toISOString().split('T')[0];
 
   const newAccount = {
     id: crypto.randomUUID(),
@@ -81,6 +82,7 @@ export function registerAccount({ username, pin, division, avatar, gender, secur
     gender: safeGender,
     avatar: avatar || (safeGender === 'female' ? '👩‍💻' : '👨‍💻'),
     division: division || 'Dhaka',
+    institution: institution || 'Cyber Sentinel Academy',
     level: 1, // Training level (1 to 4)
     level4Completed: false, // Required for Level 5 1v1 Arena
     xp: 0,
@@ -88,6 +90,12 @@ export function registerAccount({ username, pin, division, avatar, gender, secur
     rank: 'Script Kiddie',
     completedMissions: [],
     connections: [], // Friends / Connected Operatives
+    streak: {
+      current: 1,
+      highest: 1,
+      lastClaimDate: todayStr,
+      totalClaims: 1
+    },
     // 1v1 Battle stats
     battles: {
       total: 0,
@@ -294,6 +302,7 @@ export function getPublicProfile(username) {
     gender: account.gender || 'male',
     avatar: account.avatar || '🔰',
     division: account.division || 'Bangladesh',
+    institution: account.institution || 'Cyber Sentinel Academy',
     rank: account.rank,
     xp: account.xp,
     trophies: account.trophies || 100,
@@ -301,6 +310,7 @@ export function getPublicProfile(username) {
     missionsCount: (account.completedMissions || []).length,
     connectionsCount: (account.connections || []).length,
     connections: account.connections || [],
+    streak: account.streak || { current: 1, highest: 1, lastClaimDate: null, totalClaims: 1 },
     battles: account.battles || { total: 0, wins: 0, losses: 0, winStreak: 0 },
     badges: account.badges || [],
     createdAt: account.createdAt,
@@ -418,12 +428,177 @@ export function getTrophyLeaderboard(limit = 30) {
     gender: a.gender || 'male',
     avatar: a.avatar || (a.gender === 'female' ? '👩‍💻' : '👨‍💻'),
     division: a.division || 'Bangladesh',
+    institution: a.institution || 'Cyber Sentinel Academy',
     rank: a.rank,
     trophies: a.trophies || 100,
     xp: a.xp || 0,
+    streak: a.streak ? a.streak.current : 1,
     connectionsCount: (a.connections || []).length,
     wins: a.battles ? a.battles.wins : 0,
     losses: a.battles ? a.battles.losses : 0,
     level4Completed: !!a.level4Completed
   }));
+}
+
+// Daily Hack Streak Claim Handler
+export function claimDailyStreak(username) {
+  if (!username) throw new Error('Username required.');
+  const accounts = getAllAccounts();
+  const account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
+  if (!account) throw new Error('Operative not found.');
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  if (!account.streak) {
+    account.streak = { current: 1, highest: 1, lastClaimDate: null, totalClaims: 0 };
+  }
+
+  const lastDate = account.streak.lastClaimDate;
+  if (lastDate === todayStr) {
+    return {
+      success: true,
+      alreadyClaimed: true,
+      message: 'আজকের বোনাস ইতোমধ্যে ক্লেইম করা হয়েছে! আগামী কাল আবার আসুন।',
+      streak: account.streak.current,
+      xp: account.xp,
+      nextClaimInHours: 24
+    };
+  }
+
+  // Calculate day difference
+  let diffDays = 1;
+  if (lastDate) {
+    const today = new Date(todayStr);
+    const prev = new Date(lastDate);
+    diffDays = Math.round((today - prev) / (1000 * 60 * 60 * 24));
+  }
+
+  if (diffDays === 1) {
+    account.streak.current = (account.streak.current || 0) + 1;
+  } else if (diffDays === 0) {
+    // Same day fallback
+  } else {
+    // Streak reset if missed more than 1 day
+    account.streak.current = 1;
+  }
+
+  if (account.streak.current > (account.streak.highest || 1)) {
+    account.streak.highest = account.streak.current;
+  }
+
+  account.streak.lastClaimDate = todayStr;
+  account.streak.totalClaims = (account.streak.totalClaims || 0) + 1;
+
+  // Reward XP based on streak length: base 50 + streak * 20 XP
+  const baseReward = 50;
+  const bonusReward = Math.min(300, (account.streak.current || 1) * 20);
+  const totalXpEarned = baseReward + bonusReward;
+  account.xp = (account.xp || 0) + totalXpEarned;
+
+  if (!account.badges) account.badges = [];
+  if (account.streak.current >= 3 && !account.badges.includes('streak_3d')) {
+    account.badges.push('streak_3d');
+  }
+  if (account.streak.current >= 7 && !account.badges.includes('streak_7d')) {
+    account.badges.push('streak_7d');
+  }
+  if (account.streak.current >= 30 && !account.badges.includes('streak_30d')) {
+    account.badges.push('streak_30d');
+  }
+
+  account.lastActiveAt = new Date().toISOString();
+  saveAccounts(accounts);
+
+  return {
+    success: true,
+    alreadyClaimed: false,
+    message: `🎉 অভিনন্দন! ${account.streak.current} দিনের স্ট্রিক চালু রইল। +${totalXpEarned} XP বোনাস অর্জিত!`,
+    streak: account.streak.current,
+    xpAwarded: totalXpEarned,
+    newTotalXp: account.xp
+  };
+}
+
+// Cyber Leagues Leaderboards (Institutions and Divisions)
+export function getLeagueLeaderboard() {
+  const accounts = getAllAccounts();
+
+  // 1. Group by institution
+  const instMap = {};
+  accounts.forEach(acc => {
+    const inst = (acc.institution || 'Cyber Sentinel Academy').trim();
+    if (!instMap[inst]) {
+      instMap[inst] = { name: inst, totalXp: 0, totalTrophies: 0, playersCount: 0, topOperative: acc.username };
+    }
+    instMap[inst].totalXp += (acc.xp || 0);
+    instMap[inst].totalTrophies += (acc.trophies || 100);
+    instMap[inst].playersCount += 1;
+  });
+
+  const institutions = Object.values(instMap)
+    .sort((a, b) => b.totalTrophies - a.totalTrophies)
+    .slice(0, 20)
+    .map((item, idx) => ({
+      pos: idx + 1,
+      name: item.name,
+      totalXp: item.totalXp,
+      avgTrophies: Math.round(item.totalTrophies / item.playersCount),
+      playersCount: item.playersCount,
+      topOperative: item.topOperative
+    }));
+
+  // 2. Group by division
+  const divMap = {};
+  accounts.forEach(acc => {
+    const div = (acc.division || 'Dhaka').trim();
+    if (!divMap[div]) {
+      divMap[div] = { name: div, totalXp: 0, totalTrophies: 0, playersCount: 0, topOperative: acc.username };
+    }
+    divMap[div].totalXp += (acc.xp || 0);
+    divMap[div].totalTrophies += (acc.trophies || 100);
+    divMap[div].playersCount += 1;
+  });
+
+  const divisions = Object.values(divMap)
+    .sort((a, b) => b.totalTrophies - a.totalTrophies)
+    .map((item, idx) => ({
+      pos: idx + 1,
+      name: item.name,
+      totalXp: item.totalXp,
+      avgTrophies: Math.round(item.totalTrophies / item.playersCount),
+      playersCount: item.playersCount,
+      topOperative: item.topOperative
+    }));
+
+  return { institutions, divisions };
+}
+
+// Verifiable Cyber Defense Certificate Data Generator
+export function generateCertificateData(username) {
+  if (!username) throw new Error('Username required.');
+  const accounts = getAllAccounts();
+  const account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
+  if (!account) throw new Error('Operative not found.');
+
+  // Create deterministic cryptographic certificate hash
+  const hash = crypto.createHash('sha256')
+    .update(`${account.username}:${account.createdAt || '2026'}:${account.id}`)
+    .digest('hex');
+  const certCode = `CS-${hash.slice(0, 4).toUpperCase()}-${hash.slice(4, 8).toUpperCase()}-${hash.slice(8, 12).toUpperCase()}`;
+
+  return {
+    success: true,
+    certId: certCode,
+    username: account.username,
+    gender: account.gender || 'male',
+    institution: account.institution || 'Cyber Sentinel Academy',
+    division: account.division || 'Dhaka',
+    rank: account.rank || 'Script Kiddie',
+    xp: account.xp || 0,
+    trophies: account.trophies || 100,
+    level4Completed: !!account.level4Completed,
+    streak: account.streak ? account.streak.current : 1,
+    issueDate: new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }),
+    verificationHash: hash,
+    verificationUrl: `https://sakilurrashid1-star.github.io/CyberGameS/?cert=${certCode}`
+  };
 }

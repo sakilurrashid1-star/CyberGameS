@@ -185,6 +185,12 @@
 
       <!-- Right HUD Action Buttons -->
       <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Daily Streak Pill -->
+        <button id="hudStreakBtn" onclick="openStreakModal()" class="flex items-center gap-1.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/40 hover:border-amber-400 px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shadow-sm text-amber-300 font-mono-cyber text-xs cursor-pointer" title="Daily Hack Streak & Rewards">
+          <span class="text-sm">🔥</span>
+          <span class="font-bold"><span id="hudStreakCount">1</span>d Streak</span>
+        </button>
+
         <!-- Audio Synth Toggle -->
         <button onclick="toggleAudio()" class="p-2 rounded-lg bg-slate-900 border border-slate-800 hover:border-cyan-500/40 text-slate-400 hover:text-cyan-400 transition-all text-xs" title="Toggle 8-bit Audio">
           <span id="soundIcon">🔊</span>
@@ -212,19 +218,22 @@
     </div>
   </header>
 
-  <!-- Navigation Tab Bar (Training vs 1v1 Arena vs Profile vs Leaderboard) -->
+  <!-- Navigation Tab Bar (Training vs 1v1 Arena vs Profile vs Leaderboard vs Terminal) -->
   <div class="relative z-30 bg-[#030712]/90 border-b border-slate-800/80 px-3 sm:px-6">
     <div class="max-w-7xl mx-auto flex items-center justify-between overflow-x-auto py-2 font-mono-cyber text-xs gap-2">
       <div class="flex items-center gap-2">
         <button id="tabTrainingBtn" onclick="switchMainTab('training')" class="px-4 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold transition-all flex items-center gap-2">
-          <span>🎓</span> <span>Training Academy (L1-4)</span>
+          <span>🎓</span> <span>Academy (L1-4)</span>
         </button>
         <button id="tabBattleBtn" onclick="switchMainTab('battle')" class="px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-2 relative">
-          <span>⚔️</span> <span>1v1 Battle Arena (Level 5)</span>
+          <span>⚔️</span> <span>1v1 Arena (L5)</span>
           <span id="combatLockBadge" class="text-[8px] font-orbitron bg-red-500/20 text-red-400 border border-red-500/30 px-1 rounded ml-1">LOCKED</span>
         </button>
+        <button id="tabTerminalBtn" onclick="switchMainTab('terminal')" class="px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-1.5">
+          <span>💻</span> <span>Hacker CLI (CTF)</span>
+        </button>
         <button id="tabCommsBtn" onclick="switchMainTab('comms')" class="px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-1.5 relative">
-          <span>💬</span> <span>Cyber Comms Hub</span>
+          <span>💬</span> <span>Cyber Comms</span>
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
         </button>
       </div>
@@ -570,9 +579,11 @@
               <span class="text-xs font-mono-cyber bg-cyan-500/20 text-cyan-300 px-2 py-0.5 rounded font-bold" id="profRank">Script Kiddie</span>
             </div>
             <p class="text-slate-400 text-xs font-mono-cyber mt-1" id="profDivision">Division: Dhaka • Bangladesh</p>
+            <p class="text-cyan-400/80 text-[11px] font-mono-cyber" id="profInstitution">🏛️ Cyber Sentinel Academy</p>
             <div class="flex items-center justify-center sm:justify-start gap-3 mt-2 text-xs font-mono-cyber">
               <span class="text-amber-400 font-bold">🏆 <span id="profTrophies">100</span> Trophies</span>
               <span class="text-cyan-400 font-bold">⚡ <span id="profXP">0</span> XP</span>
+              <span class="text-orange-400 font-bold">🔥 <span id="profStreak">1</span>d Streak</span>
             </div>
           </div>
         </div>
@@ -585,10 +596,13 @@
           <button onclick="toggleUserGender()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-pink-400 text-slate-300 font-mono-cyber text-xs flex items-center gap-1.5">
             <span>⚧</span> <span id="profGenderToggleBtnText">Switch to Female ♀️</span>
           </button>
+          <button onclick="openCertificateModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-bold font-mono-cyber text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20">
+            <span>📜</span> <span>Official Certificate</span>
+          </button>
           <button onclick="openAuthModal()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-300 font-mono-cyber text-xs">
             Switch / Login
           </button>
-          <button onclick="generateHackerBadge()" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold font-mono-cyber text-xs shadow-md">
+          <button onclick="generateHackerBadge()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold font-mono-cyber text-xs shadow-md">
             ID Badge
           </button>
         </div>
@@ -641,12 +655,18 @@
           </div>
 
           <!-- Board Filter Toggle -->
-          <div class="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
-            <button id="lbTrophyBtn" onclick="toggleLeaderboardType('trophies')" class="px-3 py-1 rounded bg-amber-500 text-slate-950 font-bold">
+          <div class="flex flex-wrap items-center bg-slate-900 p-1 rounded-xl border border-slate-800 gap-1 font-mono-cyber text-xs">
+            <button id="lbTrophyBtn" onclick="toggleLeaderboardType('trophies')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-bold">
               🏆 Combat Trophies
             </button>
-            <button id="lbXPBtn" onclick="toggleLeaderboardType('xp')" class="px-3 py-1 rounded text-slate-400 hover:text-white">
+            <button id="lbXPBtn" onclick="toggleLeaderboardType('xp')" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white">
               ⚡ Training XP
+            </button>
+            <button id="lbUnivBtn" onclick="toggleLeaderboardType('universities')" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white">
+              🏛️ University League
+            </button>
+            <button id="lbDivBtn" onclick="toggleLeaderboardType('divisions')" class="px-3 py-1.5 rounded-lg text-slate-400 hover:text-white">
+              📍 Division League
             </button>
           </div>
         </div>
@@ -810,6 +830,60 @@
         </div>
       </div>
 
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 6: SIMULATED LINUX HACKER TERMINAL (CTF)-->
+    <!-- ========================================== -->
+    <section id="viewTerminal" class="hidden space-y-4">
+      <div class="glass-card border-emerald-500/40 p-4 sm:p-6 space-y-4 font-mono-cyber">
+        <!-- Terminal Header Bar -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3 text-xs">
+          <div class="flex items-center gap-2">
+            <div class="flex gap-1.5">
+              <span class="w-3 h-3 rounded-full bg-rose-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-500/80 inline-block"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500/80 inline-block"></span>
+            </div>
+            <span class="font-orbitron font-bold text-white text-xs sm:text-sm tracking-wider">SENTINELX-CTF-TERMINAL :: BASH v5.2</span>
+            <span class="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.5 rounded">ROOT@DEFENSE</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400 text-[11px]">CTF Score: <strong class="text-cyan-400" id="terminalScore">0</strong> XP</span>
+            <button onclick="clearTerminalScreen()" class="px-2.5 py-1 rounded bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 text-[11px]">
+              🧹 Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Command Chips -->
+        <div class="flex flex-wrap gap-1.5 text-[11px]">
+          <span class="text-slate-500 self-center mr-1">Quick:</span>
+          <button type="button" onclick="runTerminalQuick('help')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">help</button>
+          <button type="button" onclick="runTerminalQuick('scan')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">scan</button>
+          <button type="button" onclick="runTerminalQuick('nmap 192.168.1.1')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">nmap 192.168.1.1</button>
+          <button type="button" onclick="runTerminalQuick('cve')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-amber-500/20 text-amber-400 border border-amber-500/30">cve</button>
+          <button type="button" onclick="runTerminalQuick('patch CVE-2026-4401')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">patch CVE-2026-4401</button>
+          <button type="button" onclick="runTerminalQuick('decrypt 5f4dcc3b5aa765d61d8327deb882cf99')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-purple-500/20 text-purple-300 border border-purple-500/30">decrypt hash</button>
+          <button type="button" onclick="runTerminalQuick('streak')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-orange-500/20 text-orange-400 border border-orange-500/30">streak</button>
+          <button type="button" onclick="runTerminalQuick('whoami')" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-700 text-slate-300 border border-slate-700">whoami</button>
+        </div>
+
+        <!-- Terminal CRT Console Screen -->
+        <div id="terminalScreen" class="bg-black/95 p-4 rounded-xl border border-emerald-500/30 text-emerald-400 text-xs font-mono-cyber min-h-[360px] max-h-[480px] overflow-y-auto space-y-1.5 shadow-2xl relative">
+          <!-- Terminal logs injected dynamically -->
+        </div>
+
+        <!-- Terminal Command Input Line -->
+        <form onsubmit="handleTerminalSubmit(event)" class="flex items-center gap-2 bg-black/95 border border-emerald-500/40 rounded-xl px-3 py-2 text-xs">
+          <span class="text-emerald-400 font-bold select-none whitespace-nowrap">root@sentinelx:~#</span>
+          <input id="terminalInput" type="text" autocomplete="off" placeholder="Type tactical command here (e.g. scan, nmap, patch, help)..." class="flex-1 bg-transparent border-none outline-none text-emerald-300 placeholder-emerald-800 font-mono-cyber">
+          <button type="submit" class="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">
+            Execute ↵
+          </button>
+        </form>
+      </div>
     </section>
 
   </main>
@@ -1009,6 +1083,29 @@
           </select>
         </div>
 
+        <div>
+          <label class="block text-slate-400 mb-1">বিশ্ববিদ্যালয় / প্রতিষ্ঠান (University / Institution)</label>
+          <select id="regInstitutionSelect" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 outline-none focus:border-cyan-400">
+            <option value="Cyber Sentinel Academy">Cyber Sentinel Academy (Open National)</option>
+            <option value="Dhaka University (DU)">Dhaka University (DU)</option>
+            <option value="BUET">Bangladesh Univ. of Engineering & Tech (BUET)</option>
+            <option value="North South University (NSU)">North South University (NSU)</option>
+            <option value="BRAC University">BRAC University</option>
+            <option value="IUT">Islamic University of Technology (IUT)</option>
+            <option value="SUST">Shahjalal Univ. of Science & Tech (SUST)</option>
+            <option value="RUET">Rajshahi Univ. of Engineering & Tech (RUET)</option>
+            <option value="KUET">Khulna Univ. of Engineering & Tech (KUET)</option>
+            <option value="CUET">Chittagong Univ. of Engineering & Tech (CUET)</option>
+            <option value="AIUB">American International Univ.-Bangladesh (AIUB)</option>
+            <option value="Independent University (IUB)">Independent University Bangladesh (IUB)</option>
+            <option value="Daffodil International Univ. (DIU)">Daffodil International University (DIU)</option>
+            <option value="United International Univ. (UIU)">United International University (UIU)</option>
+            <option value="East West University (EWU)">East West University (EWU)</option>
+            <option value="National University (NU)">National University (NU)</option>
+            <option value="Independent Operative">Independent Cyber Operative / Self-Taught</option>
+          </select>
+        </div>
+
         <div class="pt-2 flex gap-3">
           <button type="button" onclick="closeAuthModal()" class="flex-1 py-2.5 rounded-lg border border-slate-700 text-slate-400 hover:text-white">Cancel</button>
           <button type="submit" id="regSubmitBtn" class="flex-1 py-2.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold shadow-md shadow-cyan-500/20">
@@ -1131,6 +1228,85 @@
   </footer>
 
   <script src="game.js"></script>
+
+  <!-- Daily Cyber Streak & Hack Bonus Modal -->
+  <div id="streakModal" onclick="if(event.target === this) closeStreakModal()" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-card border-amber-500/50 max-w-md w-full p-6 text-center space-y-4 relative">
+      <button onclick="closeStreakModal()" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-sm" title="Close">✕</button>
+      
+      <div class="w-16 h-16 rounded-2xl bg-amber-500/10 border-2 border-amber-400/50 flex items-center justify-center text-3xl mx-auto shadow-xl shadow-amber-500/20 animate-pulse">
+        🔥
+      </div>
+
+      <div>
+        <h3 class="font-orbitron font-extrabold text-xl text-white">DAILY HACK STREAK</h3>
+        <p class="text-slate-400 text-xs font-mono-cyber mt-1">
+          প্রতিদিন লগইন করে সাইবার ডিফেন্স বোনাস ও XP লুফে নিন!
+        </p>
+      </div>
+
+      <div class="bg-black/80 p-4 rounded-xl border border-amber-500/30 text-xs font-mono-cyber space-y-3">
+        <div class="flex justify-between items-center text-slate-300">
+          <span>বর্তমান স্ট্রিক:</span>
+          <span class="text-amber-400 font-bold text-sm">🔥 <span id="streakModalCurrent">1</span> দিন</span>
+        </div>
+        <div class="flex justify-between items-center text-slate-300">
+          <span>সর্বোচ্চ রেকর্ড:</span>
+          <span class="text-cyan-400 font-bold">🏆 <span id="streakModalHighest">1</span> দিন</span>
+        </div>
+
+        <!-- 7-Day Visual Tracker -->
+        <div class="pt-2">
+          <div class="text-[11px] text-slate-400 mb-2">৭-দিনের রিওয়ার্ড সাইকেল:</div>
+          <div class="grid grid-cols-7 gap-1.5 text-center text-[10px]" id="streak7DayGrid">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+      </div>
+
+      <div id="streakClaimStatusMsg" class="hidden text-xs font-mono-cyber p-2.5 rounded-lg"></div>
+
+      <button id="btnClaimDailyStreak" onclick="claimDailyStreakAction()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold font-mono-cyber text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2">
+        <span>⚡</span> <span>আজকের বোনাস ক্লেইম করুন (Claim XP)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Verifiable Cyber Defense Certificate Modal -->
+  <div id="certModal" onclick="if(event.target === this) closeCertificateModal()" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div class="glass-card border-cyan-400/50 max-w-3xl w-full p-5 sm:p-7 relative max-h-[94vh] overflow-y-auto space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📜</span>
+          <h3 class="font-orbitron font-extrabold text-base sm:text-lg text-white">NATIONAL CYBERSECURITY CREDENTIAL</h3>
+        </div>
+        <button onclick="closeCertificateModal()" class="w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-sm" title="Close">✕</button>
+      </div>
+
+      <!-- Live Certificate Canvas -->
+      <div class="flex justify-center p-1 bg-black/60 rounded-xl border border-cyan-500/30 overflow-hidden shadow-2xl">
+        <canvas id="certCanvas" width="900" height="600" class="w-full max-w-[800px] rounded-lg shadow-lg"></canvas>
+      </div>
+
+      <!-- Certificate Action Buttons -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3 font-mono-cyber text-xs pt-1">
+        <div class="text-slate-400 text-[11px] truncate max-w-sm">
+          Credential ID: <strong class="text-cyan-400 font-orbitron" id="certDisplayId">CS-XXXX-YYYY</strong>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <button onclick="downloadOfficialCertificate()" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-cyan-500/20">
+            <span>💾</span> <span>Download PNG</span>
+          </button>
+          <button onclick="shareCertificateLinkedIn()" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl bg-[#0a66c2] hover:bg-[#084e96] text-white font-bold transition-all flex items-center justify-center gap-1.5 shadow-md">
+            <span>🔗</span> <span>Share LinkedIn</span>
+          </button>
+          <button onclick="copyCertVerificationLink()" class="px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-300 font-bold transition-all" title="Copy Verification Link">
+            📋 Copy Link
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Recovery Key Generated Success Notice Modal -->
   <div id="recoveryKeyModal" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">

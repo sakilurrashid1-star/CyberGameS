@@ -14,7 +14,10 @@ import {
   getSecurityQuestion,
   recoverAccountPin,
   toggleOperativeConnection,
-  getConnectedOperatives
+  getConnectedOperatives,
+  claimDailyStreak,
+  getLeagueLeaderboard,
+  generateCertificateData
 } from './game/accounts.js';
 import {
   createBattleRoom,
@@ -278,6 +281,36 @@ app.get('/api/cyber/trophy-leaderboard', (req, res) => {
     res.json({ success: true, leaderboard });
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 23. Daily Cyber Streak Claim
+app.post('/api/cyber/streak/claim', (req, res) => {
+  try {
+    const result = claimDailyStreak(req.body.username);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 24. University & Division Cyber Leagues
+app.get('/api/cyber/leagues', (req, res) => {
+  try {
+    const leagues = getLeagueLeaderboard();
+    res.json({ success: true, leagues });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// 25. Verifiable Cyber Certificate
+app.get('/api/cyber/certificate/:username', (req, res) => {
+  try {
+    const cert = generateCertificateData(req.params.username);
+    res.json(cert);
+  } catch (err) {
+    res.status(404).json({ success: false, error: err.message });
   }
 });
 
