@@ -8,9 +8,11 @@
   <!-- PWA & Mobile Web App Meta -->
   <meta name="theme-color" content="#030712">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="CyberGameS">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/jpeg" href="assets/logo-square.jpg">
+  <link rel="apple-touch-icon" href="assets/logo-square.jpg">
 
   <!-- Tailwind CSS & Google Fonts -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -185,6 +187,11 @@
 
       <!-- Right HUD Action Buttons -->
       <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Universal Install App Button -->
+        <button id="hudInstallBtn" onclick="openInstallModal()" class="flex items-center gap-1.5 bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 border border-cyan-500/40 hover:border-cyan-400 px-2.5 py-1.5 rounded-xl transition-all text-cyan-300 font-mono-cyber text-xs cursor-pointer" title="📲 ফোনে বা পিসিতে ইন্সটল করুন (Install App)">
+          <span>📲</span><span class="hidden sm:inline font-bold">Install App</span>
+        </button>
+
         <!-- Daily Streak Pill -->
         <button id="hudStreakBtn" onclick="openStreakModal()" class="flex items-center gap-1.5 bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-500/40 hover:border-amber-400 px-2.5 sm:px-3 py-1.5 rounded-xl transition-all shadow-sm text-amber-300 font-mono-cyber text-xs cursor-pointer" title="Daily Hack Streak & Rewards">
           <span class="text-sm">🔥</span>
@@ -285,6 +292,23 @@
             <div id="trainingProgressBar" class="bg-gradient-to-r from-cyan-500 to-emerald-400 h-full rounded-full transition-all" style="width: 0%"></div>
           </div>
           <div id="licenseStatusLabel" class="text-[10px] text-slate-500 mt-1.5 text-center">Solve 15 missions to unlock Level 5 1v1 Arena</div>
+        </div>
+      </div>
+
+      <!-- Inline PWA App Install Banner (Training Hub) -->
+      <div id="trainingInstallBanner" class="glass-card border-cyan-500/30 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono-cyber text-xs bg-gradient-to-r from-slate-900/90 to-cyan-950/40">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-2xl shrink-0">📲</div>
+          <div>
+            <div class="font-orbitron font-bold text-white text-sm">CyberGameS অ্যাপ ইন্সটল করুন — ফ্রি!</div>
+            <div class="text-slate-400 text-[11px]">Android, iPhone বা পিসিতে Home Screen-এ রাখুন — দ্রুত লোডিং ও ফুল-স্ক্রিন মোড</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+          <button onclick="openInstallModal()" class="px-3.5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/20 flex items-center gap-1.5">
+            <span>📲</span> <span>Install Now</span>
+          </button>
+          <button onclick="dismissTrainingInstallBanner()" class="px-2 py-1.5 rounded-lg text-slate-500 hover:text-slate-200 text-sm" title="Dismiss">✕</button>
         </div>
       </div>
 
@@ -609,6 +633,9 @@
           </button>
           <button onclick="generateHackerBadge()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold font-mono-cyber text-xs shadow-md">
             ID Badge
+          </button>
+          <button id="btnProfileInstall" onclick="openInstallModal()" class="px-3.5 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 hover:bg-cyan-500/25 text-cyan-300 font-mono-cyber text-xs flex items-center gap-1.5 transition-all font-bold">
+            <span>📲</span> <span>Install App</span>
           </button>
           <button id="btnProfileLogout" onclick="handleLogOut()" class="px-3.5 py-2 rounded-xl bg-rose-500/10 border border-rose-500/40 hover:bg-rose-500/20 text-rose-300 font-mono-cyber text-xs flex items-center gap-1.5 transition-all">
             <span>🚪</span> <span>Log Out</span>
@@ -1213,10 +1240,13 @@
         </div>
       </form>
 
-      <!-- Continue as Guest Option -->
-      <div class="pt-2 text-center border-t border-slate-800/80">
-        <button type="button" onclick="continueAsGuest()" class="text-xs text-slate-400 hover:text-cyan-300 font-mono-cyber underline">
+      <!-- Continue as Guest & App Install Option -->
+      <div class="pt-2 text-center border-t border-slate-800/80 space-y-2">
+        <button type="button" onclick="continueAsGuest()" class="block w-full text-xs text-slate-400 hover:text-cyan-300 font-mono-cyber underline">
           খেলার জন্য গেস্ট মোডে চালিয়ে যান (Continue as Guest) →
+        </button>
+        <button type="button" onclick="openInstallModal()" class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 hover:border-cyan-400 text-cyan-300 text-[11px] font-mono-cyber transition-all">
+          <span>📲</span> <span>ফোন বা পিসিতে অ্যাপ হিসেবে ইন্সটল করুন (Install App)</span>
         </button>
       </div>
 
@@ -1243,8 +1273,13 @@
   </div>
 
   <!-- Global Footer -->
-  <footer class="relative z-10 border-t border-slate-800/80 bg-[#030712] py-6 px-4 text-center text-xs font-mono-cyber text-slate-500 space-y-1">
+  <footer class="relative z-10 border-t border-slate-800/80 bg-[#030712] py-6 px-4 text-center text-xs font-mono-cyber text-slate-500 space-y-2">
     <p>© 2026 SentinelX Defense Lab. Bangladesh's Premier Gamified Cyber Defense Platform.</p>
+    <div>
+      <button onclick="openInstallModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500/10 border border-cyan-500/30 hover:border-cyan-400 text-cyan-400 hover:text-cyan-300 font-mono-cyber text-xs transition-all">
+        <span>📲</span> <span>Install CyberGameS App (Android / iPhone / PC)</span>
+      </button>
+    </div>
   </footer>
 
   <script src="game.js"></script>
@@ -1349,6 +1384,109 @@
       </button>
     </div>
   </div>
+
+  <!-- Universal PWA Install Guide & Direct Installer Modal -->
+  <div id="installModal" onclick="if(event.target === this) closeInstallModal()" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="glass-card border-cyan-500/50 max-w-lg w-full p-5 sm:p-6 space-y-4 my-auto relative">
+      <button onclick="closeInstallModal()" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-sm" title="Close">✕</button>
+
+      <div class="text-center space-y-1.5">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-3xl shadow-lg shadow-cyan-500/20">📲</div>
+        <h3 class="font-orbitron font-extrabold text-lg text-white">INSTALL CYBERGAMES APP</h3>
+        <p class="text-slate-400 text-xs font-mono-cyber">ফোন বা পিসিতে অ্যাপ হিসেবে ইন্সটল করুন — ফুল-স্ক্রিন মোড ও দ্রুত অ্যাক্সেস</p>
+      </div>
+
+      <!-- Already Installed Indicator -->
+      <div id="modalAlreadyInstalledBox" class="hidden bg-emerald-500/15 border border-emerald-500/40 rounded-xl p-3 text-center text-xs font-mono-cyber text-emerald-300">
+        ✅ আপনি ইতিমধ্যেই <strong>CyberGameS App</strong> (Standalone Mode) ব্যবহার করছেন!
+      </div>
+
+      <!-- 1-Click Direct Native Prompt Box (Chrome/Edge/Android when supported) -->
+      <div id="modalDirectInstallBox" class="hidden bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 border border-cyan-400/50 rounded-xl p-3.5 text-center space-y-2">
+        <div class="text-xs font-mono-cyber text-cyan-200 font-bold">⚡ আপনার ডিভাইসে সরাসরি ইন্সটল অপশন রেডি আছে!</div>
+        <button onclick="triggerDirectInstall()" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-slate-950 font-orbitron font-extrabold text-xs shadow-lg shadow-cyan-500/25 transition-all">
+          📲 1-CLICK INSTALL NOW
+        </button>
+      </div>
+
+      <!-- Platform Tab Selector -->
+      <div class="grid grid-cols-3 bg-slate-950 p-1 rounded-xl border border-slate-800 font-mono-cyber text-xs">
+        <button type="button" id="installTabAndroidBtn" onclick="switchInstallTab('android')" class="py-2 rounded-lg bg-cyan-500 text-slate-950 font-bold transition-all">
+          🤖 Android
+        </button>
+        <button type="button" id="installTabIosBtn" onclick="switchInstallTab('ios')" class="py-2 rounded-lg text-slate-400 hover:text-white transition-all">
+          🍎 iPhone / iPad
+        </button>
+        <button type="button" id="installTabPcBtn" onclick="switchInstallTab('pc')" class="py-2 rounded-lg text-slate-400 hover:text-white transition-all">
+          💻 PC / Laptop
+        </button>
+      </div>
+
+      <!-- Android Instructions -->
+      <div id="installGuideAndroid" class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5 font-mono-cyber text-xs text-slate-300">
+        <div class="font-bold text-cyan-400">🤖 Android (Chrome / Edge / Samsung Internet):</div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">1</span>
+          <span>ব্রাউজারের উপরের ডানদিকে <strong>⋮ (Menu)</strong> বাটনে ট্যাপ করুন।</span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">2</span>
+          <span><strong>"Install app"</strong> অথবা <strong>"Add to Home screen"</strong> অপশনটি সিলেক্ট করুন।</span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">3</span>
+          <span><strong>"Install"</strong> চাপুন — ফোনের হোম স্ক্রিনে CyberGameS অ্যাপ যুক্ত হয়ে যাবে!</span>
+        </div>
+      </div>
+
+      <!-- iOS Instructions -->
+      <div id="installGuideIos" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5 font-mono-cyber text-xs text-slate-300">
+        <div class="font-bold text-cyan-400">🍎 iPhone / iPad (Safari ব্রাউজার):</div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">1</span>
+          <span>Safari ব্রাউজারের নিচে বা উপরে <strong>Share (⬆️ / ⎙)</strong> বাটনে ট্যাপ করুন।</span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">2</span>
+          <span>নিচে স্ক্রল করে <strong>"Add to Home Screen" (+)</strong> অপশনটি বেছে নিন।</span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">3</span>
+          <span>উপরে ডানদিকের <strong>"Add"</strong> বাটনে ট্যাপ করলেই অ্যাপ ইন্সটল হয়ে যাবে!</span>
+        </div>
+      </div>
+
+      <!-- PC / Desktop Instructions -->
+      <div id="installGuidePc" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-4 space-y-2.5 font-mono-cyber text-xs text-slate-300">
+        <div class="font-bold text-cyan-400">💻 Windows / Mac (Chrome / Edge / Brave):</div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">1</span>
+          <span>অ্যাড্রেস বারের ডানদিকে থাকা <strong>⊕ / 📲 Install Icon</strong>-এ ক্লিক করুন।</span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">2</span>
+          <span>অথবা ব্রাউজার মেনু (<strong>⋮</strong>) থেকে <strong>Cast, save, and share → Install CyberGameS</strong> সিলেক্ট করুন।</span>
+        </div>
+        <div class="flex items-start gap-2.5">
+          <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 font-bold">3</span>
+          <span><strong>"Install"</strong> ক্লিক করলে ডেস্কটপ অ্যাপ হিসেবে আলাদা উইন্ডোতে চালু হবে!</span>
+        </div>
+      </div>
+
+      <button onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-200 font-mono-cyber text-xs font-bold">
+        ঠিক আছে (Close)
+      </button>
+    </div>
+  </div>
+
+  <!-- Service Worker Registration for PWA Installability -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
 
 </body>
 </html>

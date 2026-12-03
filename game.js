@@ -2281,12 +2281,41 @@ function shareIdBadge() {
 
 // ============ PWA PROMPT SETUP ============
 let deferredInstallPrompt = null;
+
+function isRunningStandalonePWA() {
+  return (
+    (typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(display-mode: standalone)').matches) ||
+    (typeof navigator !== 'undefined' && navigator.standalone === true)
+  );
+}
+
 function setupPwaPrompt() {
+  const standalone = isRunningStandalonePWA();
+  const trainingBanner = document.getElementById('trainingInstallBanner');
+  if (trainingBanner && (standalone || localStorage.getItem('install_banner_dismissed') === '1')) {
+    trainingBanner.classList.add('hidden');
+  }
+
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
     const bar = document.getElementById('pwa-install-bar');
-    if (bar) bar.classList.remove('hidden');
+    if (bar && !standalone) bar.classList.remove('hidden');
+    const directBox = document.getElementById('modalDirectInstallBox');
+    if (directBox) directBox.classList.remove('hidden');
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    const bar = document.getElementById('pwa-install-bar');
+    if (bar) bar.classList.add('hidden');
+    if (trainingBanner) trainingBanner.classList.add('hidden');
+    const directBox = document.getElementById('modalDirectInstallBox');
+    if (directBox) directBox.classList.add('hidden');
+    const alreadyBox = document.getElementById('modalAlreadyInstalledBox');
+    if (alreadyBox) alreadyBox.classList.remove('hidden');
   });
 
   const btn = document.getElementById('pwa-install-btn');
@@ -2294,14 +2323,9 @@ function setupPwaPrompt() {
     btn.onclick = async () => {
       sounds.click();
       if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const { outcome } = await deferredInstallPrompt.userChoice;
-        if (outcome === 'accepted') {
-          document.getElementById('pwa-install-bar').classList.add('hidden');
-        }
-        deferredInstallPrompt = null;
+        await triggerDirectInstall();
       } else {
-        alert('To Install App:\n- On Android: Tap Chrome menu (⋮) -> Install App\n- On iPhone: Tap Share (⎙) -> Add to Home Screen');
+        openInstallModal();
       }
     };
   }
@@ -2310,6 +2334,78 @@ function setupPwaPrompt() {
   if (dismiss) {
     dismiss.onclick = () => document.getElementById('pwa-install-bar').classList.add('hidden');
   }
+}
+
+function dismissTrainingInstallBanner() {
+  sounds.click();
+  const banner = document.getElementById('trainingInstallBanner');
+  if (banner) banner.classList.add('hidden');
+  localStorage.setItem('install_banner_dismissed', '1');
+}
+
+function openInstallModal() {
+  sounds.click();
+  const modal = document.getElementById('installModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+
+  const alreadyBox = document.getElementById('modalAlreadyInstalledBox');
+  const directBox = document.getElementById('modalDirectInstallBox');
+  if (alreadyBox) alreadyBox.classList.toggle('hidden', !isRunningStandalonePWA());
+  if (directBox) directBox.classList.toggle('hidden', !deferredInstallPrompt || isRunningStandalonePWA());
+
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
+  const isAndroid = /Android/i.test(ua);
+  if (isIOS) switchInstallTab('ios');
+  else if (isAndroid) switchInstallTab('android');
+  else switchInstallTab('pc');
+}
+
+function closeInstallModal() {
+  const modal = document.getElementById('installModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function switchInstallTab(platform) {
+  const platforms = ['android', 'ios', 'pc'];
+  const tabMap = {
+    android: { btn: 'installTabAndroidBtn', guide: 'installGuideAndroid' },
+    ios: { btn: 'installTabIosBtn', guide: 'installGuideIos' },
+    pc: { btn: 'installTabPcBtn', guide: 'installGuidePc' }
+  };
+
+  platforms.forEach((p) => {
+    const btn = document.getElementById(tabMap[p].btn);
+    const guide = document.getElementById(tabMap[p].guide);
+    const active = p === platform;
+    if (guide) guide.classList.toggle('hidden', !active);
+    if (btn) {
+      btn.className = active
+        ? 'py-2 rounded-lg bg-cyan-500 text-slate-950 font-bold transition-all'
+        : 'py-2 rounded-lg text-slate-400 hover:text-white transition-all';
+    }
+  });
+}
+
+async function triggerDirectInstall() {
+  sounds.click();
+  if (!deferredInstallPrompt) {
+    openInstallModal();
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === 'accepted') {
+    closeInstallModal();
+    const bar = document.getElementById('pwa-install-bar');
+    if (bar) bar.classList.add('hidden');
+    const trainingBanner = document.getElementById('trainingInstallBanner');
+    if (trainingBanner) trainingBanner.classList.add('hidden');
+  }
+  deferredInstallPrompt = null;
+  const directBox = document.getElementById('modalDirectInstallBox');
+  if (directBox) directBox.classList.add('hidden');
 }
 
 // ============ MATRIX RAIN CANVAS ============
@@ -3382,4 +3478,9 @@ if (typeof window !== 'undefined') {
   window.copyCertVerificationLink = copyCertVerificationLink;
   window.handleLogOut = handleLogOut;
   window.fillSavedVaultAccount = fillSavedVaultAccount;
+  window.openInstallModal = openInstallModal;
+  window.closeInstallModal = closeInstallModal;
+  window.switchInstallTab = switchInstallTab;
+  window.triggerDirectInstall = triggerDirectInstall;
+  window.dismissTrainingInstallBanner = dismissTrainingInstallBanner;
 }
