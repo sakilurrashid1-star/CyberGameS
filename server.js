@@ -18,7 +18,9 @@ import {
   getConnectedOperatives,
   claimDailyStreak,
   getLeagueLeaderboard,
-  generateCertificateData
+  generateCertificateData,
+  verifyCertificateById,
+  awardChallengeProgress
 } from './game/accounts.js';
 import {
   createBattleRoom,
@@ -315,13 +317,34 @@ app.get('/api/cyber/leagues', (req, res) => {
   }
 });
 
-// 25. Verifiable Cyber Certificate
+// 25. Verifiable Cyber Certificate (Verify by Credential ID first so route doesn't collide)
+app.get('/api/cyber/certificate/verify/:certId', (req, res) => {
+  try {
+    const cert = verifyCertificateById(req.params.certId);
+    if (!cert) return res.status(404).json({ success: false, error: 'Certificate ID not found or invalid.' });
+    res.json(cert);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// 26. Verifiable Cyber Certificate by Username
 app.get('/api/cyber/certificate/:username', (req, res) => {
   try {
     const cert = generateCertificateData(req.params.username);
     res.json(cert);
   } catch (err) {
     res.status(404).json({ success: false, error: err.message });
+  }
+});
+
+// 27. Daily Threat Challenge & Simulator Lab XP / Badge Award
+app.post('/api/cyber/challenge/award', (req, res) => {
+  try {
+    const result = awardChallengeProgress(req.body);
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
   }
 });
 

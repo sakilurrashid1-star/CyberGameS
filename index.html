@@ -244,6 +244,9 @@
         <button id="tabTerminalBtn" onclick="switchMainTab('terminal')" class="px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-1.5">
           <span>💻</span> <span>Hacker CLI (CTF)</span>
         </button>
+        <button id="tabLabsBtn" onclick="switchMainTab('labs')" class="px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-1.5">
+          <span>🛡️</span> <span>Defense Labs</span>
+        </button>
         <button id="tabCommsBtn" onclick="switchMainTab('comms')" class="px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-900 transition-all flex items-center gap-1.5 relative">
           <span>💬</span> <span>Cyber Comms</span>
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
@@ -310,6 +313,21 @@
           </button>
           <button onclick="dismissTrainingInstallBanner()" class="px-2 py-1.5 rounded-lg text-slate-500 hover:text-slate-200 text-sm" title="Dismiss">✕</button>
         </div>
+      </div>
+
+      <!-- Daily Cyber Threat Challenge Card -->
+      <div id="dailyThreatCard" class="glass-card border-amber-500/40 p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-amber-950/20 to-slate-950 font-mono-cyber text-xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-orbitron font-bold text-[10px]">⚡ DAILY THREAT CHALLENGE</span>
+            <span id="dailyThreatDateBadge" class="text-slate-400 text-[11px]"></span>
+          </div>
+          <span class="text-emerald-400 font-bold">+75 XP + 🎖️ Daily Hunter Badge</span>
+        </div>
+        <h3 id="dailyThreatTitle" class="font-orbitron font-bold text-sm sm:text-base text-white">Loading Daily Threat...</h3>
+        <p id="dailyThreatScenario" class="text-slate-300 text-xs leading-relaxed"></p>
+        <div id="dailyThreatOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        <div id="dailyThreatResult" class="hidden p-3 rounded-xl border text-xs"></div>
       </div>
 
       <!-- Duolingo-style Sequential Node Pathway -->
@@ -663,6 +681,38 @@
         </div>
       </div>
 
+      <!-- Achievement Badges Showcase -->
+      <div class="glass-card p-5 border-cyan-500/30 space-y-3 font-mono-cyber text-xs">
+        <div class="flex items-center justify-between">
+          <h3 class="font-orbitron font-bold text-sm text-white flex items-center gap-2">
+            <span>🎖️</span> OPERATIVE ACHIEVEMENT BADGES
+          </h3>
+          <span id="profBadgesCount" class="text-cyan-400 font-bold text-[11px]">0 / 8 Unlocked</span>
+        </div>
+        <div id="profBadgesGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <!-- Injected dynamically -->
+        </div>
+      </div>
+
+      <!-- Account Cloud/Local Backup Vault -->
+      <div class="glass-card p-5 border-emerald-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 font-mono-cyber text-xs">
+        <div>
+          <h3 class="font-orbitron font-bold text-sm text-emerald-300 flex items-center gap-2">
+            <span>🔐</span> ACCOUNT VAULT BACKUP & PORTABILITY
+          </h3>
+          <p class="text-slate-400 text-[11px] mt-0.5">আপনার অ্যাকাউন্ট, XP, ট্রফি এবং সার্টিফিকেট ডেটা ব্যাকআপ ফাইল হিসেবে ডাউনলোড বা অন্য ডিভাইসে ইম্পোর্ট করুন।</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="downloadVaultBackup()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">
+            💾 Export Backup
+          </button>
+          <input type="file" id="vaultImportFileInput" accept=".json,application/json" class="hidden" onchange="handleImportVaultFile(this.files[0])">
+          <button onclick="document.getElementById('vaultImportFileInput').click()" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-emerald-500/40 hover:border-emerald-400 text-emerald-300 font-bold text-xs">
+            📥 Import Backup
+          </button>
+        </div>
+      </div>
+
       <!-- Recent Match History -->
       <div class="glass-card p-5 border-slate-800 space-y-3 font-mono-cyber text-xs">
         <h3 class="font-orbitron font-bold text-sm text-white flex items-center gap-2">
@@ -917,6 +967,120 @@
           <button type="submit" class="px-3 py-1.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold">
             Execute ↵
           </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 6: INTERACTIVE DEFENSE LABS & VERIFY   -->
+    <!-- ========================================== -->
+    <section id="viewLabs" class="hidden space-y-6">
+      <div class="glass-card p-5 border-cyan-500/30 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 font-mono-cyber text-xs">
+        <div>
+          <h2 class="font-orbitron font-extrabold text-base sm:text-lg text-white flex items-center gap-2">
+            <span>🛡️</span> INTERACTIVE CYBER DEFENSE SIMULATORS
+          </h2>
+          <p class="text-slate-400 text-xs mt-1">বাস্তবভিত্তিক ফিশিং ডিটেকশন ও ফায়ারওয়াল প্যাকেট ফিল্টার সিমুলেশনে অংশ নিয়ে XP এবং স্পেশাল ব্যাজ অর্জন করুন।</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="labModePhishBtn" onclick="switchLabSimulator('phishing')" class="px-3.5 py-2 rounded-xl bg-cyan-500 text-slate-950 font-bold">🕵️ Phishing Detective</button>
+          <button id="labModeFirewallBtn" onclick="switchLabSimulator('firewall')" class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-slate-300 font-bold">🧱 Firewall Filter</button>
+        </div>
+      </div>
+
+      <!-- Lab 1: Phishing Detective Simulator -->
+      <div id="labPhishingPanel" class="glass-card p-5 sm:p-6 border-cyan-500/40 space-y-4 font-mono-cyber text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="font-orbitron font-bold text-sm text-cyan-300">🕵️ PHISHING DETECTIVE DRILL (5 LIVE SAMPLES)</h3>
+            <p class="text-slate-400 text-[11px]">Sender ইমেইল, ডোমেইন লিংক ও জরুরি নির্দেশনা যাচাই করে বলুন এটি Legitimate নাকি Phishing!</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="phishRoundBadge" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-amber-300 font-bold">Round 1 / 5</span>
+            <span id="phishScoreBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">Score: 0</span>
+          </div>
+        </div>
+
+        <div id="phishEmailCard" class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-2.5">
+          <div class="flex flex-wrap justify-between gap-2 text-[11px] border-b border-slate-800/80 pb-2">
+            <div><span class="text-slate-500">FROM:</span> <strong id="phishSender" class="text-white"></strong></div>
+            <div><span class="text-slate-500">SUBJECT:</span> <strong id="phishSubject" class="text-cyan-300"></strong></div>
+          </div>
+          <p id="phishBody" class="text-slate-200 text-xs leading-relaxed"></p>
+          <div class="bg-black/70 border border-slate-800 rounded-lg p-2.5 text-[11px]">
+            <span class="text-slate-500">INSPECTED HOVER URL: </span>
+            <code id="phishHoverUrl" class="text-amber-300 break-all"></code>
+          </div>
+        </div>
+
+        <div id="phishFeedbackBox" class="hidden p-3 rounded-xl border text-xs"></div>
+
+        <div id="phishControls" class="grid grid-cols-2 gap-3">
+          <button onclick="answerPhishingRound(false)" class="py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-xs">
+            ✅ LEGITIMATE (নিরাপদ)
+          </button>
+          <button onclick="answerPhishingRound(true)" class="py-3 rounded-xl bg-rose-500/15 border border-rose-500/40 hover:bg-rose-500/25 text-rose-300 font-orbitron font-bold text-xs">
+            🚨 PHISHING ATTACK (ফিশিং)
+          </button>
+        </div>
+
+        <div id="phishFinishBox" class="hidden text-center space-y-3 py-2">
+          <div id="phishSummaryText" class="text-sm font-bold text-cyan-300"></div>
+          <button onclick="startPhishingLab()" class="px-5 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs">🔄 Play Again</button>
+        </div>
+      </div>
+
+      <!-- Lab 2: Firewall Packet Filter Simulator -->
+      <div id="labFirewallPanel" class="hidden glass-card p-5 sm:p-6 border-emerald-500/40 space-y-4 font-mono-cyber text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="font-orbitron font-bold text-sm text-emerald-300">🧱 LIVE FIREWALL PACKET FILTER (6 PACKETS)</h3>
+            <p class="text-slate-400 text-[11px]">আগত ট্র্যাফিকের IP, Port এবং Payload দেখে ALLOW অথবা DROP/BLOCK সিদ্ধান্ত নিন।</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="fwRoundBadge" class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-amber-300 font-bold">Packet 1 / 6</span>
+            <span id="fwScoreBadge" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-bold">Score: 0</span>
+          </div>
+        </div>
+
+        <div class="bg-black/90 border border-emerald-500/30 rounded-xl p-4 space-y-2">
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+            <div><span class="text-slate-500">SRC IP:</span> <span id="fwSrcIp" class="text-cyan-300 font-bold"></span></div>
+            <div><span class="text-slate-500">DEST PORT:</span> <span id="fwDestPort" class="text-amber-300 font-bold"></span></div>
+            <div><span class="text-slate-500">PROTOCOL:</span> <span id="fwProtocol" class="text-purple-300 font-bold"></span></div>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-3 text-emerald-300 break-all text-xs">
+            <span class="text-slate-500 block text-[10px] mb-1">INSPECTED PAYLOAD:</span>
+            <code id="fwPayload"></code>
+          </div>
+        </div>
+
+        <div id="fwFeedbackBox" class="hidden p-3 rounded-xl border text-xs"></div>
+
+        <div id="fwControls" class="grid grid-cols-2 gap-3">
+          <button onclick="answerFirewallRound('ALLOW')" class="py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-500/25 text-emerald-300 font-orbitron font-bold text-xs">
+            🟢 ALLOW TRAFFIC
+          </button>
+          <button onclick="answerFirewallRound('DROP')" class="py-3 rounded-xl bg-rose-500/15 border border-rose-500/40 hover:bg-rose-500/25 text-rose-300 font-orbitron font-bold text-xs">
+            🛑 DROP / BLOCK PACKET
+          </button>
+        </div>
+
+        <div id="fwFinishBox" class="hidden text-center space-y-3 py-2">
+          <div id="fwSummaryText" class="text-sm font-bold text-emerald-300"></div>
+          <button onclick="startFirewallLab()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">🔄 Restart Firewall Drill</button>
+        </div>
+      </div>
+
+      <!-- Public Certificate Verifier Tool -->
+      <div class="glass-card p-5 border-amber-500/30 space-y-3 font-mono-cyber text-xs">
+        <h3 class="font-orbitron font-bold text-sm text-amber-300 flex items-center gap-2">
+          <span>📜</span> PUBLIC CERTIFICATE VERIFICATION PORTAL
+        </h3>
+        <p class="text-slate-400 text-[11px]">যেকোনো সার্টিফিকেটের Credential ID (যেমন: CS-XXXX-XXXX-XXXX) দিয়ে আসল সার্টিফিকেট যাচাই করুন:</p>
+        <form onsubmit="handleVerifyCertificateSubmit(event)" class="flex flex-col sm:flex-row gap-2">
+          <input id="verifyCertInput" type="text" required placeholder="e.g. CS-7A2F-9C10-4E8B" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-amber-300 outline-none focus:border-amber-400 uppercase font-orbitron">
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold">🔍 Verify Credential</button>
         </form>
       </div>
     </section>
@@ -1179,7 +1343,10 @@
             🔑 Log In
           </button>
         </div>
-        <div class="text-right pt-1">
+        <div class="flex items-center justify-between pt-1 gap-2">
+          <button type="button" onclick="document.getElementById('vaultImportFileInput').click()" class="text-[11px] text-emerald-400 hover:text-emerald-300 underline">
+            📥 Import Backup (.json)
+          </button>
           <button type="button" onclick="switchAuthTab('recover')" class="text-xs text-amber-400 hover:text-amber-300 underline">
             পাসওয়ার্ড বা পিন ভুলে গেছেন? (Forgot PIN?) →
           </button>
@@ -1476,6 +1643,16 @@
       <button onclick="closeInstallModal()" class="w-full py-2.5 rounded-xl bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-200 font-mono-cyber text-xs font-bold">
         ঠিক আছে (Close)
       </button>
+    </div>
+  </div>
+
+  <!-- Public Certificate Verification Modal -->
+  <div id="verifyCertModal" onclick="if(event.target === this) closeVerifyCertModal()" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-card border-emerald-500/50 max-w-md w-full p-6 space-y-4 relative font-mono-cyber text-xs">
+      <button onclick="closeVerifyCertModal()" class="absolute top-4 right-4 w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-sm">✕</button>
+      <div id="verifyCertContent" class="text-center space-y-3">
+        <!-- Injected dynamically -->
+      </div>
     </div>
   </div>
 

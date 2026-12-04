@@ -117,7 +117,8 @@ export function registerAccount({ username, pin, division, institution, avatar, 
   return safeProfile;
 }
 
-export function restoreAccountFromVault(accountData) {
+export function restoreAccountFromVault(rawInput) {
+  const accountData = (rawInput && rawInput.accountData) ? rawInput.accountData : rawInput;
   if (!accountData || !accountData.username) throw new Error('Account data required for restoration.');
   const accounts = getAllAccounts();
   const cleanUser = accountData.username.trim();
@@ -153,6 +154,7 @@ export function restoreAccountFromVault(accountData) {
     streak: accountData.streak || { current: 1, highest: 1, lastClaimDate: null, totalClaims: 1 },
     battles: accountData.battles || { total: 0, wins: 0, losses: 0, winStreak: 0, highestTrophies: 100, matchHistory: [] },
     badges: accountData.badges || ['recruit_2026'],
+    lastDailyChallengeDate: accountData.lastDailyChallengeDate || null,
     createdAt: accountData.createdAt || new Date().toISOString(),
     lastActiveAt: new Date().toISOString()
   };
@@ -382,6 +384,59 @@ export function searchPlayers(query, limit = 10) {
   return matches.slice(0, limit).map(a => getPublicProfile(a.username));
 }
 
+/** Computes operative rank label from accumulated XP. */
+export function computeRank(xp = 0) {
+  if (xp >= 5000) return 'CYBER LEGEND';
+  if (xp >= 3800) return 'Elite Hacker';
+  if (xp >= 2800) return 'Threat Hunter';
+  if (xp >= 2000) return 'SOC Defender';
+  if (xp >= 1400) return 'Red Team Operator';
+  if (xp >= 900)  return 'Zero-Day Analyst';
+  if (xp >= 500)  return 'Exploit Hunter';
+  if (xp >= 250)  return 'Packet Sniffer';
+  if (xp >= 100)  return 'Recon Agent';
+  return 'Script Kiddie';
+}
+
+/** Awards XP & optional achievement badge from simulator labs or daily challenges. */
+export function awardChallengeProgress({ username, xpEarned = 0, badgeId = null, dailyChallengeDate = null }) {
+  if (!username) throw new Error('Username required.');
+  const accounts = getAllAccounts();
+  const account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
+  if (!account) throw new Error('Operative not found.');
+
+  if (dailyChallengeDate && account.lastDailyChallengeDate === dailyChallengeDate) {
+    return {
+      success: true,
+      alreadyClaimed: true,
+      message: 'আজকের Daily Threat Challenge ইতিমধ্যেই সলভ করেছেন!',
+      profile: (() => { const { pinHash, securityAnswerHash, ...safe } = account; return safe; })()
+    };
+  }
+
+  const safeXp = Math.max(0, Math.min(200, Number(xpEarned) || 0));
+  account.xp = (account.xp || 0) + safeXp;
+  if (dailyChallengeDate) account.lastDailyChallengeDate = dailyChallengeDate;
+
+  if (badgeId) {
+    if (!account.badges) account.badges = ['recruit_2026'];
+    if (!account.badges.includes(badgeId)) account.badges.push(badgeId);
+  }
+
+  account.rank = computeRank(account.xp);
+  account.lastActiveAt = new Date().toISOString();
+  saveAccounts(accounts);
+
+  const { pinHash, securityAnswerHash, ...safeProfile } = account;
+  return {
+    success: true,
+    alreadyClaimed: false,
+    xpAwarded: safeXp,
+    badgeUnlocked: badgeId,
+    profile: safeProfile
+  };
+}
+
 export function updateTrainingProgress({ username, missionId, xpEarned, isCompleted }) {
   const accounts = getAllAccounts();
   const account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
@@ -404,18 +459,7 @@ export function updateTrainingProgress({ username, missionId, xpEarned, isComple
     }
   }
 
-  // Update dynamic ranks
-  const xp = account.xp;
-  if (xp >= 5000) account.rank = 'CYBER LEGEND';
-  else if (xp >= 3800) account.rank = 'Elite Hacker';
-  else if (xp >= 2800) account.rank = 'Threat Hunter';
-  else if (xp >= 2000) account.rank = 'SOC Defender';
-  else if (xp >= 1400) account.rank = 'Red Team Operator';
-  else if (xp >= 900)  account.rank = 'Zero-Day Analyst';
-  else if (xp >= 500)  account.rank = 'Exploit Hunter';
-  else if (xp >= 250)  account.rank = 'Packet Sniffer';
-  else if (xp >= 100)  account.rank = 'Recon Agent';
-  else account.rank = 'Script Kiddie';
+  account.rank = computeRank(account.xp);
 
   account.lastActiveAt = new Date().toISOString();
   saveAccounts(accounts);
@@ -627,6 +671,16 @@ export function getLeagueLeaderboard() {
   return { institutions, divisions };
 }
 
+function computeCertificateCode(account) {
+  const hash = crypto.createHash('sha256')
+    .update(`${account.username}:${account.createdAt || '2026'}:${account.id}`)
+    .digest('hex');
+  return {
+    hash,
+    certCode: `CS-${hash.slice(0, 4).toUpperCase()}-${hash.slice(4, 8).toUpperCase()}-${hash.slice(8, 12).toUpperCase()}`
+  };
+}
+
 // Verifiable Cyber Defense Certificate Data Generator
 export function generateCertificateData(username) {
   if (!username) throw new Error('Username required.');
@@ -634,11 +688,7 @@ export function generateCertificateData(username) {
   const account = accounts.find(a => a.username.toLowerCase() === username.trim().toLowerCase());
   if (!account) throw new Error('Operative not found.');
 
-  // Create deterministic cryptographic certificate hash
-  const hash = crypto.createHash('sha256')
-    .update(`${account.username}:${account.createdAt || '2026'}:${account.id}`)
-    .digest('hex');
-  const certCode = `CS-${hash.slice(0, 4).toUpperCase()}-${hash.slice(4, 8).toUpperCase()}-${hash.slice(8, 12).toUpperCase()}`;
+  const { hash, certCode } = computeCertificateCode(account);
 
   return {
     success: true,
@@ -656,4 +706,20 @@ export function generateCertificateData(username) {
     verificationHash: hash,
     verificationUrl: `https://sakilurrashid1-star.github.io/CyberGameS/?cert=${certCode}`
   };
+}
+
+/** Verifies a Credential ID against all registered operative certificates. */
+export function verifyCertificateById(certId) {
+  if (!certId || typeof certId !== 'string') {
+    throw new Error('Credential ID required.');
+  }
+  const normalized = certId.trim().toUpperCase();
+  const accounts = getAllAccounts();
+  for (const account of accounts) {
+    const { certCode } = computeCertificateCode(account);
+    if (certCode === normalized) {
+      return generateCertificateData(account.username);
+    }
+  }
+  return null;
 }
